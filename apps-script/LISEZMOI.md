@@ -2,10 +2,11 @@
 
 Deux fichiers à coller dans l'éditeur Apps Script (script.google.com) :
 
-1. **Code.gs** : remplacer tout le contenu du fichier `Code.gs` par celui de `Code.gs`.
+1. **Code.gs** : remplacer tout le contenu du fichier `Code.gs` par celui du dépôt [SSSM84/Backend](https://github.com/SSSM84/Backend).
 2. **Index** : menu `+` › **HTML**, nommer le fichier `Index` (sans `.html`), y coller tout `Index.html`.
 3. Enregistrer, choisir la fonction **`installer`** dans la liste en haut, **Exécuter**, accepter les autorisations.
-   Cela crée le classeur « Check-list SDS84 — données » dans le Drive du compte propriétaire du script.
+   Cela crée le classeur « Check-list SDS84 — données » et le dossier « Check-list SDS84 photos » dans le Drive
+   du compte propriétaire du script. Relancer `installer` après la v0.4.0 : Drive demande une nouvelle autorisation.
 4. **Déployer** › Nouveau déploiement › type **Application web** :
    - Exécuter en tant que : **Moi** ;
    - Qui a accès : **Tous les utilisateurs disposant d'un compte Google** (ou « Tout le monde » si les agents n'ont pas de compte Google).

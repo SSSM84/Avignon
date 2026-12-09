@@ -193,6 +193,37 @@ main { flex: 1; width: 100%; max-width: 860px; margin: 0 auto; padding: 16px; ou
 @media (prefers-color-scheme: dark) { .bandeau.type { background: #241a3a; color: #d1c4e9; border-color: #4a3a6e; } }
 .pied .erreur, #etat-reseau.erreur { color: var(--rouge); }
 
+/* Photos et gommettes (comme MySMUR) */
+.photo { position: relative; margin: 0 0 14px; border-radius: var(--rayon); overflow: hidden; background: var(--gris-clair); border: 1px solid var(--bord); line-height: 0; }
+.photo img { display: block; width: 100%; height: auto; min-height: 120px; }
+.photo img.attente, .photo img.absente { min-height: 200px; }
+.photo img.absente::after { content: ''; }
+.photo.edition { outline: 3px dashed var(--bleu); outline-offset: -3px; cursor: crosshair; }
+.gommette {
+  position: absolute; transform: translate(-50%, -50%); width: 40px; height: 40px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; line-height: 1; text-decoration: none;
+  font-weight: 800; font-size: .85rem; color: #fff; border: 3px solid #fff; box-shadow: 0 1px 6px rgba(0,0,0,.45);
+  background: #1d4ed8;
+}
+.gommette.encours { background: #c25e00; }
+.gommette.fait { background: #2e7d32; }
+.gommette.anomalie { background: #b71c1c; }
+.gommette.vide { background: #757575; }
+.gommette.type { background: #7e57c2; }
+.gommette.choisie { outline: 4px solid #ffeb3b; outline-offset: 2px; }
+.gom-per { position: absolute; top: -8px; right: -8px; min-width: 20px; height: 20px; border-radius: 10px; font-size: .75rem;
+  display: flex; align-items: center; justify-content: center; border: 2px solid #fff; color: #fff; padding: 0 3px; }
+.gom-per.perime { background: #c62828; }
+.gom-per.proche { background: #ef6c00; }
+.gom-per.sans-date { background: #757575; }
+.carte.avec-photo { padding-top: 0; overflow: hidden; }
+.carte .vignette { display: block; margin: 0 -14px 4px; width: calc(100% + 28px); max-width: none; height: 120px; object-fit: cover; background: var(--gris-clair); }
+.carte-ou { font-size: .85rem; color: var(--doux); }
+.titre-section { margin: 22px 0 10px; font-size: 1.15rem; }
+.filtres { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+.filtre { font: inherit; font-size: .9rem; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--bord); background: var(--surface); color: var(--texte); cursor: pointer; }
+.filtre[aria-pressed="true"] { background: var(--texte); color: var(--fond); border-color: var(--texte); }
+
 </style>
 </head>
 <body>
@@ -319,6 +350,11 @@ function normaliser(c) {
     categorie: CATEGORIES[c.categorie] ? c.categorie : '',
     articles: Array.isArray(c.articles) ? c.articles.map(normaliserArticle) : [],
     ...(c.categorie === 'primaire' && c.centre ? { centre: String(c.centre) } : {}),
+    // Racine qui n'est pas un véhicule : pharmacie, réserve, local de stockage.
+    ...(c.categorie === 'primaire' && c.lieu ? { lieu: true } : {}),
+    // Photo (identifiant Drive, ou 'local-…' tant qu'elle n'est pas envoyée) et gommettes menant aux sous-contenants.
+    ...(PHOTO.test(String(c.photo || '')) ? { photo: String(c.photo) } : {}),
+    points: pointsPropres(c.points),
     ...(c.scellable ? { scellable: true } : {}),
     // Inventaire type (tronc commun) et exemplaires : voir types.js.
     ...(c.modele ? { modele: true } : {}),
@@ -327,6 +363,18 @@ function normaliser(c) {
     ...(c.supprime ? { supprime: true } : {}),
     ...(c.maj ? { maj: String(c.maj) } : {}),
   };
+}
+
+const PHOTO = /^(local-[a-z0-9]{6,40}|[\w-]{10,100})$/;
+
+/** Gommettes : cible, position en fraction de la photo (4 décimales), texte de 4 caractères au plus. */
+function pointsPropres(points) {
+  if (!Array.isArray(points)) return [];
+  const arrondi = (v) => Math.round(Math.min(1, Math.max(0, Number(v) || 0)) * 10000) / 10000;
+  return points.filter((p) => p && ID.test(String(p.cible))).slice(0, 60).map((p) => ({
+    cible: String(p.cible), x: arrondi(p.x), y: arrondi(p.y),
+    ...(p.texte ? { texte: String(p.texte).slice(0, 4) } : {}),
+  }));
 }
 
 class Arbre {
@@ -371,8 +419,19 @@ class Arbre {
 
   centreDe(id) { const p = this.primaireDe(id) || this.chemin(id)[0]; return p ? p.centre || '' : ''; }
 
-  vecteurs(centre) {
+  /** Racines d'un centre (véhicules et lieux). */
+  racines(centre) {
     return this.enfants('').filter((c) => !c.modele && (!centre || c.centre === centre));
+  }
+
+  vecteurs(centre) { return this.racines(centre).filter((c) => !c.lieu); }
+
+  /** Pharmacie, réserves, locaux. */
+  lieux(centre) { return this.racines(centre).filter((c) => c.lieu); }
+
+  /** Contenants mobiles réels (hors types), où qu'ils soient. */
+  mobiles(centre) {
+    return this.racines(centre).flatMap((r) => this.descendants(r.id)).filter((c) => c.categorie === 'mobile');
   }
 
   /** Inventaires types (tronc commun, communs à tous les centres). */
@@ -542,10 +601,22 @@ function racineExemplaire(t, id) {
 const sigArticle = (a) => (a.separateur ? { separateur: true, nom: a.nom }
   : { nom: a.nom, quantite: String(a.quantite || ''), peremption: a.peremption === true, quantiteMin: a.quantiteMin === true || undefined, facultatif: a.facultatif === true || undefined, commentaire: a.commentaire || undefined });
 
+/** Gommette réduite à ce qui se répercute. */
+const sigPoint = (p) => ({ cible: p.cible, x: p.x, y: p.y, ...(p.texte ? { texte: p.texte } : {}) });
+
+/** Gommettes du type traduites vers les sous-contenants de l'exemplaire (celles dont la cible manque sont retirées). */
+function traduirePoints(t, points, e) {
+  return (points || []).map((p) => {
+    const f = enfantsDe(t, e.id).find((x) => x.source === p.cible);
+    return f ? { ...p, cible: f.id } : null;
+  }).filter(Boolean);
+}
+
 /** Instantané d'un contenant du type : ce que ses exemplaires doivent reproduire. */
 function instantane(t, m) {
   return {
     nom: m.nom, ordre: m.ordre, categorie: m.categorie, scellable: m.scellable === true,
+    photo: m.photo || '', points: (m.points || []).map(sigPoint),
     articles: m.articles.map((a) => ({ id: a.id, ...sigArticle(a) })),
     enfants: enfantsDe(t, m.id).map((x) => x.id),
   };
@@ -555,13 +626,15 @@ function instantane(t, m) {
 function vueExemplaire(t, e) {
   return {
     nom: e.nom, ordre: e.ordre, categorie: e.categorie, scellable: e.scellable === true,
+    photo: e.photo || '',
+    points: (e.points || []).map((p) => sigPoint({ ...p, cible: (vivant(t, p.cible) || {}).source || p.cible })),
     articles: e.articles.map((a) => ({ id: a.id, ...sigArticle(a) })),
     // Un exemplaire d'un autre type rangé ici à la main n'est pas une copie d'un enfant du type.
     enfants: enfantsDe(t, e.id).filter((x) => !(vivant(t, x.source) || {}).modele).map((x) => x.source).filter(Boolean),
   };
 }
 
-const LIBELLES = { nom: 'nom', ordre: 'place', categorie: 'type de contenant', scellable: 'scellé', articles: 'liste d\'articles', enfants: 'sous-contenants' };
+const LIBELLES = { nom: 'nom', ordre: 'place', categorie: 'type de contenant', scellable: 'scellé', photo: 'photo', points: 'gommettes', articles: 'liste d\'articles', enfants: 'sous-contenants' };
 
 /** Champs adaptés localement (différents de l'état du type à la dernière répercussion). */
 function personnalisations(t, e) {
@@ -569,7 +642,8 @@ function personnalisations(t, e) {
   const v = vueExemplaire(t, e);
   const racine = !vivant(t, e.parent) || !vivant(t, e.parent).source;
   return Object.keys(LIBELLES).filter((k) => !(racine && (k === 'nom' || k === 'ordre')))
-    .filter((k) => !egal(v[k], e.base[k]));
+    // Base d'avant la v0.4 : pas de photo ni de gommettes gardées, l'exemplaire n'en avait pas non plus.
+    .filter((k) => !egal(v[k], e.base[k] !== undefined ? e.base[k] : ({ photo: '', points: [] })[k]));
 }
 const toutPersonnalise = (t, e) => personnalisations(t, e).length > 0 || enfantsDe(t, e.id).some((f) => toutPersonnalise(t, f));
 
@@ -587,6 +661,7 @@ function copierDepuisModele(t, m, parent, ordre) {
   delete c.modele;
   t[c.id] = c;
   enfantsDe(t, m.id).forEach((f) => copierDepuisModele(t, f, c.id, f.ordre));
+  c.points = traduirePoints(t, m.points, c);
   return c;
 }
 
@@ -635,12 +710,13 @@ function repercuter(t, e, m, forcer = false, racine = false) {
   const v = vueExemplaire(t, e);
   const nm = instantane(t, m);
   const avant = canonique(e);
-  ['nom', 'ordre', 'categorie', 'scellable'].forEach((k) => {
+  ['nom', 'ordre', 'categorie', 'scellable', 'photo'].forEach((k) => {
     if (racine && (k === 'nom' || k === 'ordre')) return;
-    if (forcer || egal(v[k], base[k])) e[k] = copie(m[k]);
+    if (forcer || egal(v[k], base[k] === undefined && k === 'photo' ? '' : base[k])) e[k] = copie(m[k]);
     else if (!egal(v[k], nm[k])) r.conserves += 1;
   });
   if (!e.scellable) delete e.scellable;
+  if (!e.photo) delete e.photo;
   enfantsDe(t, m.id).forEach((mf) => {
     const ef = enfantsDe(t, e.id).find((x) => x.source === mf.id);
     if (ef) {
@@ -656,6 +732,12 @@ function repercuter(t, e, m, forcer = false, racine = false) {
     else if (base.enfants.includes(ef.source)) r.conserves += 1; // retiré du type mais adapté ici : conservé
   });
   if (forcer) enfantsDe(t, e.id).filter((x) => !x.source).forEach((x) => { supprimerAvecContenu(t, x); });
+  // Gommettes : l'ensemble suit le type tant que l'exemplaire ne les a pas déplacées (après les sous-contenants, créés plus haut).
+  const pointsBase = base.points || [];
+  const pointsIci = vueExemplaire(t, e).points;
+  if (forcer || egal(pointsIci, pointsBase)) e.points = traduirePoints(t, m.points, e);
+  else if (!egal(pointsIci, nm.points)) r.conserves += 1;
+  else e.points = e.points.filter((p) => vivant(t, p.cible));
   const [articles, conserves] = fusionnerArticles(e, base.articles, m, forcer);
   e.articles = articles;
   r.conserves += conserves;
@@ -883,6 +965,24 @@ function donneesDemo(aujourdhui = new Date()) {
     ['Midazolam 5 mg/1 mL', 2, { per: '' }], ['Amiodarone 150 mg/3 mL', 4, { per: plusMois(19) }],
   ], { scellable: true });
 
+  // ---- CS Avignon : pharmacie (lieu de stockage, pas un véhicule) ----
+  const pharma = noeud('', 'Pharmacie CS Avignon', 'primaire', [], { centre: 'avignon', lieu: true });
+  const armoire = noeud(pharma, 'Armoire A', 'immobile', [
+    'Étagère 1 : perfusion',
+    ['NaCl 0,9 % 250 mL (carton)', 4, { min: true, per: plusMois(10) }],
+    ['Cathéter 20G (boîte de 50)', 2, { min: true, per: plusJours(20) }],
+    ['Tubulure de perfusion (sachet de 10)', 3, { min: true, per: plusMois(24) }],
+    'Étagère 2 : pansements',
+    ['Pansement hémostatique', 6, { min: true, per: plusMois(30) }],
+    ['Compresses stériles (boîte)', 5, { min: true, per: plusJours(-2) }],
+  ]);
+  noeud(armoire, 'Tiroir médicaments', 'immobile', [
+    ['Adrénaline 1 mg/1 mL (boîte de 10)', 3, { min: true, per: plusMois(8) }],
+    ['Glucose 30 % 10 mL (boîte)', 2, { min: true, per: plusMois(14) }],
+    ['Paracétamol 1 g injectable (boîte)', 2, { min: true, per: '' }],
+  ]);
+  noeud(pharma, 'Sacs de rechange', 'immobile', []);
+
   // ---- CS Carpentras : un VLI avec le même sac type, adapté localement ----
   const vliC = noeud('', 'VLI Carpentras', 'primaire', [], { centre: 'carpentras' });
   const coffreC = noeud(vliC, 'Coffre', 'immobile', [['Défibrillateur semi-automatique', 1], ['Couverture de survie', 2, { min: true }]]);
@@ -906,6 +1006,85 @@ function donneesDemo(aujourdhui = new Date()) {
     etat: { verifs: {}, peremptions, historique: [] },
   };
 }
+
+// ===== js/photos.js =====
+// Photos des contenants, repris de MySMUR (Photos, obtenirPhoto, prechargerPhotos).
+// Une photo est une data: URL JPEG gardée dans IndexedDB sous son identifiant :
+// 'local-…' tant qu'elle n'est pas envoyée, puis l'identifiant du fichier Drive.
+
+const memoire = new Map();
+let base = null;
+
+function ouvrir() {
+  if (!base) {
+    base = new Promise((ok, ko) => {
+      const r = indexedDB.open('checklist-sds84', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('photos');
+      r.onsuccess = () => ok(r.result);
+      r.onerror = () => ko(r.error);
+    });
+  }
+  return base;
+}
+
+function transaction(mode, faire) {
+  return ouvrir().then((db) => new Promise((ok, ko) => {
+    const t = db.transaction('photos', mode);
+    const r = faire(t.objectStore('photos'));
+    t.oncomplete = () => ok(r.result);
+    t.onerror = () => ko(t.error);
+    t.onabort = () => ko(t.error);
+  }));
+}
+
+const Photos = {
+  /** Photo déjà chargée : affichée sans attente. */
+  enMemoire: (id) => memoire.get(id) || '',
+  async lire(id) {
+    if (!id) return '';
+    if (memoire.has(id)) return memoire.get(id);
+    try {
+      const v = await transaction('readonly', (m) => m.get(id));
+      if (v) memoire.set(id, v);
+      return v || '';
+    } catch (e) { return ''; }
+  },
+  async ecrire(id, donnees) {
+    memoire.set(id, donnees); // au pire, la photo reste disponible jusqu'à la fermeture de l'appli
+    try { await transaction('readwrite', (m) => m.put(donnees, id)); } catch (e) { /* stockage indisponible */ }
+  },
+  async supprimer(id) {
+    memoire.delete(id);
+    try { await transaction('readwrite', (m) => m.delete(id)); } catch (e) { /* stockage indisponible */ }
+  },
+  async cles() {
+    try { return await transaction('readonly', (m) => m.getAllKeys()); } catch (e) { return [...memoire.keys()]; }
+  },
+};
+
+const estLocale = (id) => String(id || '').startsWith('local-');
+
+/** Réduit une photo prise au téléphone (plus grand côté 1280 px, JPEG 0,72) : environ 150 à 300 Ko. */
+function reduire(fichier, cote = 1280, qualite = 0.72) {
+  return new Promise((ok, ko) => {
+    const url = URL.createObjectURL(fichier);
+    const img = new Image();
+    img.onload = () => {
+      const r = Math.min(1, cote / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * r);
+      c.height = Math.round(img.naturalHeight * r);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      ok(c.toDataURL('image/jpeg', qualite));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); ko(new Error('Image illisible')); };
+    img.src = url;
+  });
+}
+
+/** Identifiants des photos utilisées par la structure. */
+const photosDe = (contenants) => Object.values(contenants).filter((c) => !c.supprime && c.photo).map((c) => c.photo);
 
 // ===== js/synchro.js =====
 // Synchronisation avec le backend Apps Script.
@@ -934,10 +1113,49 @@ let enCours = null;
  * Envoie la file puis relit le serveur. Renvoie { donnees } (structure + état du serveur) si la file est vide
  * après l'envoi, { donnees: null } sinon ; lève une erreur si le serveur est injoignable.
  */
+/**
+ * Envoie d'abord les photos prises sur l'appareil ('local-…') que la file d'attente mentionne, puis remplace
+ * leur identifiant par celui de Drive dans la file. Renvoie la table locale → Drive, que l'appli applique à sa structure.
+ */
+async function envoyerPhotos() {
+  const traductions = {};
+  const texte = JSON.stringify(charger.file());
+  const locales = [...new Set(texte.match(/local-[a-z0-9]{6,40}/g) || [])];
+  for (const locale of locales) {
+    const donnees = await Photos.lire(locale);
+    let distante = '';
+    if (donnees) {
+      const r = await appeler({ action: 'envoyerPhoto', donnees });
+      if (!r || !r.ok) throw new Error((r && r.erreur) || 'Photo refusée');
+      distante = r.id;
+      await Photos.ecrire(distante, donnees);
+    }
+    traductions[locale] = distante; // photo perdue sur l'appareil : retirée plutôt que de bloquer la file
+    // La file a pu grossir pendant l'envoi : on relit avant de remplacer.
+    sauver.file(JSON.parse(JSON.stringify(charger.file()).split(`"${locale}"`).join(JSON.stringify(distante))));
+    await Photos.supprimer(locale);
+  }
+  return traductions;
+}
+
+/** Télécharge les photos qui manquent pour le hors ligne, puis oublie celles qui ne servent plus. */
+async function prechargerPhotos(utiles) {
+  const presentes = new Set(await Photos.cles());
+  for (const id of utiles) {
+    if (presentes.has(id) || estLocale(id)) continue;
+    try {
+      const r = await appeler({ action: 'lirePhoto', id });
+      if (r && r.ok && r.photo) await Photos.ecrire(id, r.photo);
+    } catch (e) { /* réessayé à la prochaine synchronisation */ }
+  }
+  for (const id of presentes) if (!utiles.has(id) && !estLocale(id)) await Photos.supprimer(id);
+}
+
 function synchroniser() {
   if (!avecServeur()) return Promise.resolve({ donnees: null, local: true });
   if (enCours) return enCours;
   enCours = (async () => {
+    const traductions = await envoyerPhotos();
     const file = charger.file();
     let refuses = [];
     if (file.length) {
@@ -949,11 +1167,11 @@ function synchroniser() {
       // Les saisies refusées par le serveur (donnée invalide) sont retirées aussi, pour ne pas bloquer la file.
       sauver.file(charger.file().filter((s) => !faits.has(s.idSaisie) && !nonRefuses.has(s.idSaisie)));
     }
-    if (charger.file().length) return { donnees: null, refuses };
+    if (charger.file().length) return { donnees: null, refuses, traductions };
     const l = await appeler({ action: 'lire' });
     if (!l || !l.ok) throw new Error((l && l.erreur) || 'Lecture refusée');
     sauver.derniereSynchro(new Date().toISOString());
-    return { donnees: { structure: l.structure, etat: l.etat }, refuses };
+    return { donnees: { structure: l.structure, etat: l.etat }, refuses, traductions };
   })().finally(() => { enCours = null; });
   return enCours;
 }
@@ -964,11 +1182,13 @@ function synchroniser() {
 // des péremptions, historique et réglages.
 
 
-const VERSION = '0.3.0';
+const VERSION = '0.4.0';
 const QUALITES = ['Infirmier', 'Médecin', 'Sapeur-pompier', 'Pharmacien', 'Autre'];
 
 let structure; let etat; let brouillons; let agent; let prefs; let arbre;
 let gestion = false;
+let gommetteChoisie = ''; // sous-contenant dont on pose la gommette (gestion)
+let filtrePer = 'tout'; // péremptions : tout, vecteurs, lieux, mobiles
 let confirmer = '';
 let avis = null; // { texte, type }
 const zone = document.getElementById('zone');
@@ -1020,8 +1240,14 @@ function mettreEnFile(saisie) {
 
 function lancerSynchro() {
   if (!avecServeur() || !navigator.onLine) { majEntete(); return; }
-  synchroniser().then(({ donnees, refuses }) => {
+  synchroniser().then(({ donnees, refuses, traductions }) => {
     etatSynchro = { texte: '', erreur: false };
+    if (traductions && Object.keys(traductions).length) {
+      // Photos envoyées : leur identifiant Drive remplace l'identifiant provisoire dans la structure.
+      let texte = JSON.stringify(structure);
+      Object.entries(traductions).forEach(([l, d]) => { texte = texte.split(`"${l}"`).join(JSON.stringify(d)); });
+      structure = normaliserStructure(JSON.parse(texte)); sauver.structure(structure); reconstruire();
+    }
     if (refuses && refuses.length) avis = { texte: `Refusé par le serveur : ${refuses.map((x) => x.erreur).join(' ; ')}`, type: 'erreur' };
     if (!donnees) { majEntete(); return; }
     const s = normaliserStructure(donnees.structure);
@@ -1037,6 +1263,7 @@ function lancerSynchro() {
     sauver.structure(structure); sauver.etat(etat);
     if (!structure.centres[prefs.centre]) { prefs.centre = Object.keys(structure.centres)[0] || ''; sauver.prefs(prefs); }
     reconstruire();
+    prechargerPhotos(new Set(photosDe(structure.contenants))).then(() => afficherPhotos());
     // On ne redessine pas sous les doigts de quelqu'un qui tape.
     const saisie = document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName);
     if (change && !saisie) rendre({ garder: true }); else majEntete();
@@ -1090,7 +1317,8 @@ function carte(c, ctxC) {
   const b = bilan(arbre, c.id, ctxC);
   const pct = b.total ? Math.round((100 * b.faits) / b.total) : 0;
   const cat = CATEGORIES[c.categorie] && c.categorie !== 'primaire' ? `<span class="cat">${e(CATEGORIES[c.categorie].nom)}</span>` : '';
-  return `<a class="carte ${b.classe}" href="#inv=${c.id}">
+  return `<a class="carte ${b.classe}${c.photo ? ' avec-photo' : ''}" href="#inv=${c.id}">
+    ${c.photo ? `<img class="vignette" data-photo="${e(c.photo)}" alt="">` : ''}
     <span class="carte-titre">${e(c.nom) || '<em>Sans nom</em>'} ${cat}</span>
     <span class="carte-etat">${texteEtat(b)}</span>
     ${b.total ? `<span class="barre"><span style="width:${pct}%"></span></span>` : ''}
@@ -1110,7 +1338,7 @@ function blocAvis() {
 function route() {
   const h = decodeURIComponent(location.hash.slice(1));
   if (h.startsWith('inv=')) return { ecran: 'inv', id: h.slice(4) };
-  if (['per', 'hist', 'reglages', 'types'].includes(h)) return { ecran: h };
+  if (['per', 'hist', 'reglages', 'types', 'mobiles'].includes(h)) return { ecran: h };
   return { ecran: 'accueil' };
 }
 
@@ -1123,8 +1351,10 @@ function rendre({ garder = false } = {}) {
   else if (r.ecran === 'hist') html = ecranHistorique();
   else if (r.ecran === 'reglages') html = ecranReglages();
   else if (r.ecran === 'types') html = ecranTypes();
+  else if (r.ecran === 'mobiles') html = ecranMobiles();
   else html = ecranAccueil();
   zone.innerHTML = html;
+  afficherPhotos();
   majEntete();
   if (garder) window.scrollTo(0, y);
 }
@@ -1165,9 +1395,11 @@ function ecranAccueil() {
   const centre = centreCourant();
   const c = ctx();
   const vecteurs = arbre.vecteurs(centre.id);
-  const alertes = alertesPeremption(arbre, vecteurs, c);
+  const lieux = arbre.lieux(centre.id);
+  const alertes = alertesPeremption(arbre, arbre.racines(centre.id), c);
   const perimes = alertes.filter((x) => x.p.niveau === 'perime').length;
   const centres = Object.values(structure.centres);
+  const nbMobiles = mobilesHauts(centre.id).length;
   return `${blocAvis()}
     ${agent ? '' : blocIdentification()}
     <div class="titre-ecran">
@@ -1178,8 +1410,12 @@ function ecranAccueil() {
       <strong>Péremptions</strong> : ${[perimes ? pluriel(perimes, 'article périmé', 'articles périmés') : '', alertes.length - perimes ? `${alertes.length - perimes} à moins de ${c.seuil} jours` : ''].filter(Boolean).join(', ')} ›</a>` : ''}
     <div class="grille">${vecteurs.map((v) => carte(v, c)).join('') || '<p class="aide">Aucun vecteur dans ce centre. Appuyez sur « Modifier » pour en ajouter un.</p>'}</div>
     ${gestion ? `<form class="panneau ajout" data-form="ajout-vecteur"><label>Nouveau vecteur <input name="nom" placeholder="ex. VLI Avignon 2" required></label><button class="bouton">Ajouter</button></form>` : ''}
+    ${lieux.length || gestion ? `<h2 class="titre-section">Pharmacie et réserves</h2>
+      <div class="grille">${lieux.map((v) => carte(v, c)).join('') || '<p class="aide">Aucun lieu de stockage. Ajoutez la pharmacie ci-dessous.</p>'}</div>` : ''}
+    ${gestion ? `<form class="panneau ajout" data-form="ajout-lieu"><label>Nouveau lieu (pharmacie, réserve) <input name="nom" placeholder="ex. Pharmacie CS Avignon" required></label><button class="bouton">Ajouter</button></form>` : ''}
     <nav class="liens">
       <a class="bouton" href="#per">Toutes les péremptions</a>
+      ${nbMobiles ? `<a class="bouton" href="#mobiles">Contenants mobiles (${nbMobiles})</a>` : ''}
       <a class="bouton" href="#types">Inventaires types</a>
       <a class="bouton" href="#hist">Historique</a>
       <a class="bouton" href="#reglages">Réglages</a>
@@ -1283,6 +1519,7 @@ function outilsContenant(c) {
   return `<section class="panneau gestion">
     <h2>Modifier ce contenant</h2>
     <label>Nom <input data-act="c-nom" value="${e(c.nom)}"></label>
+    ${estVecteur ? `<label>Nature <select data-act="c-lieu"><option value="" ${c.lieu ? '' : 'selected'}>Véhicule</option><option value="1" ${c.lieu ? 'selected' : ''}>Pharmacie, réserve, local</option></select></label>` : ''}
     ${estVecteur ? `<label>Centre <select data-act="c-centre">${Object.values(structure.centres).map((x) => `<option value="${x.id}" ${x.id === c.centre ? 'selected' : ''}>${e(x.nom)}</option>`).join('')}</select></label>`
     : c.modele ? '' : `<label>Type <select data-act="c-cat">
       <option value="" ${!c.categorie ? 'selected' : ''}>Poche, compartiment</option>
@@ -1299,7 +1536,116 @@ function outilsContenant(c) {
       <label>Ranger ici un exemplaire d'un type <select name="type">${typesPossibles(c).map((x) => `<option value="${x.id}">${e(x.nom)}</option>`).join('')}</select></label>
       <label>Nom <input name="nom" placeholder="ex. Sac ISP n°2" required></label><button class="bouton">Ajouter</button></form>` : ''}
     ${blocExemplaireGestion(c)}
+  </section>
+  ${outilsPhoto(c)}`;
+}
+
+// ---------- Photos et gommettes ----------
+
+/** Badge de péremption d'une gommette : le plus grave seulement (comme MySMUR). */
+function badgePer(b) {
+  if (!b) return '';
+  const [classe, texte, titre] = b.perimes ? ['perime', '!', pluriel(b.perimes, 'article périmé', 'articles périmés')]
+    : b.proches ? ['proche', '!', pluriel(b.proches, 'date proche', 'dates proches')]
+      : b.sansDate ? ['sans-date', '?', pluriel(b.sansDate, 'date à saisir', 'dates à saisir')] : [];
+  return classe ? `<span class="gom-per ${classe}" title="${titre}" aria-label="${titre}">${texte}</span>` : '';
+}
+
+function blocPhoto(c, cx) {
+  if (!c.photo) return '';
+  const points = (c.points || []).filter((p) => arbre.contenant(p.cible));
+  return `<figure class="photo${gestion ? ' edition' : ''}" id="photo">
+    <img data-photo="${e(c.photo)}" alt="Photo : ${e(c.nom)}">
+    ${points.map((p) => {
+    const cible = arbre.contenant(p.cible);
+    const b = arbre.dansUnModele(cible.id) ? null : bilan(arbre, cible.id, cx);
+    return `<a class="gommette ${b ? b.classe : 'type'}${gestion && gommetteChoisie === p.cible ? ' choisie' : ''}" href="#inv=${p.cible}" data-gommette="${p.cible}"
+      style="left:${(p.x * 100).toFixed(2)}%;top:${(p.y * 100).toFixed(2)}%" title="${e(cible.nom)}" aria-label="${e(cible.nom)}">${e(p.texte || '')}${badgePer(b)}</a>`;
+  }).join('')}
+  </figure>
+  ${points.length && !gestion ? '<p class="aide">Touchez une gommette pour ouvrir ce qu\'elle désigne.</p>' : ''}`;
+}
+
+function outilsPhoto(c) {
+  const enfants = arbre.enfants(c.id);
+  if (c.photo && enfants.length && !enfants.some((x) => x.id === gommetteChoisie)) {
+    gommetteChoisie = (enfants.find((x) => !(c.points || []).some((p) => p.cible === x.id)) || enfants[0]).id;
+  }
+  const point = (c.points || []).find((p) => p.cible === gommetteChoisie);
+  return `<section class="panneau gestion">
+    <h2>Photo</h2>
+    <div class="actions">
+      <label class="bouton">${c.photo ? 'Changer la photo' : 'Prendre une photo'}<input type="file" accept="image/*" capture="environment" data-act="photo" hidden></label>
+      ${c.photo ? `<button type="button" class="bouton danger" data-act="photo-suppr">${confirmer === `photo-${c.id}` ? 'Confirmer : retirer la photo' : 'Retirer la photo'}</button>` : ''}
+    </div>
+    ${c.photo && enfants.length ? `<label>Gommette à poser <select data-act="gom-choix">${enfants.map((x) => `<option value="${x.id}" ${x.id === gommetteChoisie ? 'selected' : ''}>${e(x.nom)}${(c.points || []).some((p) => p.cible === x.id) ? ' (posée)' : ''}</option>`).join('')}</select></label>
+      <p class="aide">Touchez la photo à l'endroit du contenant choisi pour poser ou déplacer sa gommette.</p>
+      ${point ? `<div class="ajout"><label>Texte sur la gommette (4 caractères) <input data-act="gom-texte" maxlength="4" value="${e(point.texte || '')}"></label>
+        <button type="button" class="bouton danger" data-act="gom-suppr">Retirer la gommette</button></div>` : ''}`
+    : c.photo ? '<p class="aide">Ajoutez des sous-contenants pour pouvoir poser des gommettes sur la photo.</p>' : ''}
   </section>`;
+}
+
+/** Remplit les images après le rendu (IndexedDB est asynchrone). */
+function afficherPhotos() {
+  zone.querySelectorAll('img[data-photo]').forEach((img) => {
+    const id = img.dataset.photo;
+    const v = Photos.enMemoire(id);
+    if (v) { img.src = v; return; }
+    img.classList.add('attente');
+    Photos.lire(id).then((d) => { if (d) { img.src = d; img.classList.remove('attente'); } else img.classList.add('absente'); });
+  });
+}
+
+async function prendrePhoto(c, fichier) {
+  if (!fichier) return;
+  try {
+    const donnees = await reduire(fichier);
+    const id = `local-${nouvelId()}${nouvelId()}`;
+    await Photos.ecrire(id, donnees);
+    c.photo = id;
+    enregistrer(c);
+    avis = { texte: avecServeur() ? 'Photo enregistrée. Elle sera envoyée avec la prochaine synchronisation.' : 'Photo enregistrée sur cet appareil.', type: 'ok' };
+  } catch (err) { avis = { texte: `Photo impossible : ${err.message}`, type: 'erreur' }; }
+  rendre({ garder: true });
+}
+
+/** Gestion : toucher une gommette la choisit, toucher la photo pose la gommette choisie. */
+function clicPhoto(ev) {
+  if (!gestion) return false;
+  const c = contenantCourant();
+  const fig = ev.target.closest('figure.photo');
+  if (!c || !fig) return false;
+  ev.preventDefault();
+  const g = ev.target.closest('[data-gommette]');
+  if (g) { gommetteChoisie = g.dataset.gommette; rendre({ garder: true }); return true; }
+  if (!gommetteChoisie || !arbre.contenant(gommetteChoisie)) return true;
+  const r = fig.querySelector('img').getBoundingClientRect();
+  const x = (ev.clientX - r.left) / r.width; const y = (ev.clientY - r.top) / r.height;
+  if (x < 0 || x > 1 || y < 0 || y > 1) return true;
+  const ancien = (c.points || []).find((p) => p.cible === gommetteChoisie);
+  c.points = [...(c.points || []).filter((p) => p.cible !== gommetteChoisie), { cible: gommetteChoisie, x, y, ...(ancien && ancien.texte ? { texte: ancien.texte } : {}) }];
+  enregistrer(c);
+  return true;
+}
+
+// ---------- Contenants mobiles ----------
+
+/** Contenants mobiles qui ne sont pas eux-mêmes dans un autre mobile (l'ampoulier rangé dans le sac suit le sac). */
+const mobilesHauts = (centre) => arbre.mobiles(centre).filter((m) => !arbre.chemin(m.id).slice(0, -1).some((x) => x.categorie === 'mobile'));
+
+function ecranMobiles() {
+  const centre = centreCourant();
+  const cx = ctx();
+  const mobiles = mobilesHauts(centre.id);
+  const parRacine = new Map();
+  mobiles.forEach((m) => { const r = arbre.chemin(m.id)[0]; if (!parRacine.has(r.id)) parRacine.set(r.id, { r, liste: [] }); parRacine.get(r.id).liste.push(m); });
+  return `${blocAvis()}<nav class="fil"><a href="#">Accueil</a></nav>
+    <div class="titre-ecran"><h1>Contenants mobiles</h1></div>
+    <p class="aide">Sacs, ampouliers et sacoches de ${e(centre.nom)}, où qu'ils soient rangés. Un contenant mobile se déplace avec « Modifier › Déplacer dans ».</p>
+    ${[...parRacine.values()].map(({ r, liste }) => `<h2 class="titre-section">${e(r.nom)}</h2>
+      <div class="grille">${liste.map((m) => carte(m, cx).replace('<span class="carte-etat">', `<span class="carte-ou">${e(arbre.cheminNoms(m.parent))}</span><span class="carte-etat">`)).join('')}</div>`).join('')
+    || '<p class="aide">Aucun contenant mobile. Dans « Modifier », choisissez le type « Mobile » pour un sac ou un ampoulier.</p>'}`;
 }
 
 // ---------- Inventaires types ----------
@@ -1412,6 +1758,7 @@ function ecranInventaire(id) {
       ${b.remarques.length ? `<details><summary>${pluriel(b.remarques.length, 'remarque')}</summary><ul>${b.remarques.map((r) => `<li>« ${e(r.texte)} » (${e(r.agent)}, <a href="#inv=${r.ou}">${e(arbre.cheminNoms(r.ou))}</a>)</li>`).join('')}</ul></details>` : ''}
     </div>` : ''}
     ${estType ? blocType(c) : blocExemplaire(c)}
+    ${blocPhoto(c, cx)}
     ${gestion ? outilsContenant(c) : ''}
     ${enfants.length ? `<div class="grille">${enfants.map((x) => carte(x, cx)).join('')}</div>` : ''}
     ${liste}
@@ -1492,11 +1839,11 @@ function changerOrdre(c, sens) {
   rendre({ garder: true });
 }
 
-function ajouterContenant(parent, nom) {
+function ajouterContenant(parent, nom, extra = {}) {
   const id = nouvelId();
   const freres = arbre.enfants(parent);
   const c = { id, parent, nom, ordre: freres.length ? Math.max(...freres.map((x) => x.ordre)) + 1 : 0, articles: [],
-    categorie: parent ? '' : 'primaire', ...(parent ? {} : { centre: prefs.centre }) };
+    categorie: parent ? '' : 'primaire', ...(parent ? {} : { centre: prefs.centre }), ...extra };
   enregistrer(c, false);
   return id;
 }
@@ -1519,12 +1866,17 @@ function majPeremption(idC, idA, saisie) {
 function ecranPeremptions() {
   const centre = centreCourant();
   const c = ctx();
-  const vecteurs = arbre.vecteurs(centre.id);
-  const alertes = alertesPeremption(arbre, vecteurs, c);
+  const racines = { tout: arbre.racines(centre.id), vecteurs: arbre.vecteurs(centre.id), lieux: arbre.lieux(centre.id), mobiles: arbre.mobiles(centre.id) }[filtrePer] || [];
+  const vus = new Set(); // un ampoulier mobile rangé dans un sac mobile ne compte qu'une fois
+  const unique = (x) => { const k = `${x.c.id}/${x.a.id}`; if (vus.has(k)) return false; vus.add(k); return true; };
+  const alertes = alertesPeremption(arbre, racines, c).filter(unique);
   const sansDate = [];
-  vecteurs.forEach((v) => arbre.descendants(v.id).forEach((x) => aCocher(x).filter(suiviPeremption).forEach((a) => {
+  racines.forEach((v) => arbre.descendants(v.id).filter((x) => !arbre.dansUnModele(x.id)).forEach((x) => aCocher(x).filter(suiviPeremption).forEach((a) => {
     if (!datePeremption(etat, x.id, a.id)) sansDate.push({ c: x, a });
   })));
+  vus.clear();
+  const sansDateUniques = sansDate.filter(unique);
+  sansDate.length = 0; sansDate.push(...sansDateUniques);
   // Regroupement par produit, pour préparer une commande à la pharmacie (vue absente de MySMUR).
   const groupes = new Map();
   alertes.forEach((x) => {
@@ -1542,6 +1894,8 @@ function ecranPeremptions() {
     </li>`;
   return `${blocAvis()}<nav class="fil"><a href="#">Accueil</a></nav>
     <div class="titre-ecran"><h1>Péremptions</h1><button type="button" class="bouton petit" data-act="imprimer">Imprimer</button></div>
+    <div class="filtres" role="group" aria-label="Où chercher">${[['tout', 'Tout'], ['vecteurs', 'Vecteurs'], ['lieux', 'Pharmacie et réserves'], ['mobiles', 'Contenants mobiles']]
+    .map(([v, t]) => `<button type="button" class="filtre" data-act="per-filtre" data-valeur="${v}" aria-pressed="${filtrePer === v}">${t}</button>`).join('')}</div>
     <p class="aide">${e(centre.nom)} · alerte ${c.seuil} jours avant la date · ${pluriel(alertes.length, 'article')} à remplacer, regroupés par produit pour la commande.</p>
     ${groupes.size ? [...groupes.values()].map((g) => `<section class="panneau groupe-per">
       <h2>${e(g.nom)} <span class="aide">${g.quantite ? `${g.quantite} à commander` : ''}</span></h2>
@@ -1601,6 +1955,7 @@ function ecranReglages() {
 function contenantCourant() { const r = route(); return r.ecran === 'inv' ? arbre.contenant(r.id) : null; }
 
 function surClic(ev) {
+  if (clicPhoto(ev)) return;
   const cible = ev.target.closest('[data-act]');
   if (!cible || cible.tagName === 'INPUT' || cible.tagName === 'SELECT' || cible.tagName === 'TEXTAREA') return;
   const act = cible.dataset.act;
@@ -1609,6 +1964,7 @@ function surClic(ev) {
   if (act === 'valider' && c) return valider(c);
   if (act === 'imprimer') return window.print();
   if (act === 'exporter') return telecharger();
+  if (act === 'per-filtre') { filtrePer = cible.dataset.valeur; rendre({ garder: true }); return; }
   if (act === 'synchro') { lancerSynchro(); return; }
   if (act === 'demo') {
     if (confirmer !== 'demo') { confirmer = 'demo'; rendre({ garder: true }); return; }
@@ -1638,6 +1994,11 @@ function surClic(ev) {
     avis = { texte: 'Adaptations locales effacées : le contenant est revenu au type.', type: 'ok' };
     rendre({ garder: true }); return;
   }
+  if (act === 'photo-suppr') {
+    if (confirmer !== `photo-${c.id}`) { confirmer = `photo-${c.id}`; rendre({ garder: true }); return; }
+    confirmer = ''; delete c.photo; c.points = []; enregistrer(c); return;
+  }
+  if (act === 'gom-suppr') { c.points = (c.points || []).filter((p) => p.cible !== gommetteChoisie); enregistrer(c); return; }
   if (act === 'c-monter') return changerOrdre(c, -1);
   if (act === 'c-descendre') return changerOrdre(c, 1);
   if (act === 'c-suppr') {
@@ -1683,6 +2044,13 @@ function surChangement(ev) {
   }
   const c = contenantCourant();
   if (!c) return;
+  if (act === 'photo') { prendrePhoto(c, t.files[0]); return; }
+  if (act === 'gom-choix') { gommetteChoisie = t.value; rendre({ garder: true }); return; }
+  if (act === 'gom-texte') {
+    const p = (c.points || []).find((x) => x.cible === gommetteChoisie);
+    if (p) { if (t.value.trim()) p.texte = t.value.trim().slice(0, 4); else delete p.texte; enregistrer(c); }
+    return;
+  }
   const idA = t.dataset.art;
   const a = c.articles.find((x) => x.id === idA);
   const br = brouillon(c);
@@ -1710,6 +2078,7 @@ function surChangement(ev) {
   // Gestion
   if (act === 'c-nom') { c.nom = t.value.trim(); enregistrer(c, false); return; }
   if (act === 'c-cat') { c.categorie = t.value; enregistrer(c, false); return; }
+  if (act === 'c-lieu') { if (t.value) c.lieu = true; else delete c.lieu; enregistrer(c); return; }
   if (act === 'c-centre') { c.centre = t.value; enregistrer(c); return; }
   if (act === 'c-parent' && t.value) {
     if (arbre.creeraitCycle(c.id, t.value)) return;
@@ -1735,6 +2104,10 @@ function surEnvoi(ev) {
       if (!nom) return;
       agent = { nom, qualite: donnees.qualite || '' }; sauver.agent(agent);
       avis = { texte: `Bonjour ${nom}.`, type: 'ok' }; rendre(); break;
+    case 'ajout-lieu': {
+      if (!nom) return;
+      const id = ajouterContenant('', nom, { lieu: true }); location.hash = `#inv=${id}`; break;
+    }
     case 'ajout-vecteur': {
       if (!nom) return;
       const id = ajouterContenant('', nom); location.hash = `#inv=${id}`; break;

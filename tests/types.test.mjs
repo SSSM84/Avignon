@@ -106,3 +106,33 @@ test('types imbriqués : la pochette type répercutée jusque dans les sacs rée
   assert.equal(r.etapes.length, 2);
   assert.equal(pochetteReelle.articles[0].quantite, '12');
 });
+
+test('photo et gommettes du type : copiées, traduites, répercutées, adaptation conservée', () => {
+  const t = table();
+  t.typesaca.photo = 'local-photosac1';
+  t.typesaca.points = [{ cible: 'typpocha', x: 0.2, y: 0.3, texte: 'P' }, { cible: 'typpochb', x: 0.7, y: 0.3 }];
+  const sacA = copierDepuisModele(t, t.typesaca, 'vliavign', 0);
+  const sacC = copierDepuisModele(t, t.typesaca, 'vlicarpe', 0);
+  const pocheA = enfantNomme(t, sacA.id, 'Poche perfusion');
+  assert.equal(sacA.photo, 'local-photosac1');
+  assert.deepEqual(sacA.points.map((p) => p.cible), [pocheA.id, enfantNomme(t, sacA.id, 'Poche ventilation').id]);
+  assert.deepEqual(personnalisations(t, sacA), []);
+  // Carpentras déplace une gommette ; le type change de photo et déplace l'autre.
+  sacC.points[1].x = 0.9;
+  t.typesaca.photo = 'drive-photo-sac-12345';
+  t.typesaca.points[0].y = 0.5;
+  repercuterEnChaine(t, t.typesaca);
+  assert.equal(sacA.photo, 'drive-photo-sac-12345');
+  assert.equal(sacA.points[0].y, 0.5);
+  assert.equal(sacA.points[0].cible, pocheA.id);
+  assert.equal(sacC.photo, 'drive-photo-sac-12345');
+  assert.equal(sacC.points[0].y, 0.3, 'gommettes adaptées : conservées');
+  assert.equal(sacC.points[1].x, 0.9);
+});
+
+test('base sans photo (v0.3) : pas prise pour une adaptation', () => {
+  const t = table();
+  const sac = copierDepuisModele(t, t.typesaca, 'vliavign', 0);
+  delete sac.base.photo; delete sac.base.points;
+  assert.deepEqual(personnalisations(t, sac), []);
+});

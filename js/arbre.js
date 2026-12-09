@@ -38,6 +38,11 @@ export function normaliser(c) {
     categorie: CATEGORIES[c.categorie] ? c.categorie : '',
     articles: Array.isArray(c.articles) ? c.articles.map(normaliserArticle) : [],
     ...(c.categorie === 'primaire' && c.centre ? { centre: String(c.centre) } : {}),
+    // Racine qui n'est pas un véhicule : pharmacie, réserve, local de stockage.
+    ...(c.categorie === 'primaire' && c.lieu ? { lieu: true } : {}),
+    // Photo (identifiant Drive, ou 'local-…' tant qu'elle n'est pas envoyée) et gommettes menant aux sous-contenants.
+    ...(PHOTO.test(String(c.photo || '')) ? { photo: String(c.photo) } : {}),
+    points: pointsPropres(c.points),
     ...(c.scellable ? { scellable: true } : {}),
     // Inventaire type (tronc commun) et exemplaires : voir types.js.
     ...(c.modele ? { modele: true } : {}),
@@ -46,6 +51,18 @@ export function normaliser(c) {
     ...(c.supprime ? { supprime: true } : {}),
     ...(c.maj ? { maj: String(c.maj) } : {}),
   };
+}
+
+export const PHOTO = /^(local-[a-z0-9]{6,40}|[\w-]{10,100})$/;
+
+/** Gommettes : cible, position en fraction de la photo (4 décimales), texte de 4 caractères au plus. */
+export function pointsPropres(points) {
+  if (!Array.isArray(points)) return [];
+  const arrondi = (v) => Math.round(Math.min(1, Math.max(0, Number(v) || 0)) * 10000) / 10000;
+  return points.filter((p) => p && ID.test(String(p.cible))).slice(0, 60).map((p) => ({
+    cible: String(p.cible), x: arrondi(p.x), y: arrondi(p.y),
+    ...(p.texte ? { texte: String(p.texte).slice(0, 4) } : {}),
+  }));
 }
 
 export class Arbre {
@@ -90,8 +107,19 @@ export class Arbre {
 
   centreDe(id) { const p = this.primaireDe(id) || this.chemin(id)[0]; return p ? p.centre || '' : ''; }
 
-  vecteurs(centre) {
+  /** Racines d'un centre (véhicules et lieux). */
+  racines(centre) {
     return this.enfants('').filter((c) => !c.modele && (!centre || c.centre === centre));
+  }
+
+  vecteurs(centre) { return this.racines(centre).filter((c) => !c.lieu); }
+
+  /** Pharmacie, réserves, locaux. */
+  lieux(centre) { return this.racines(centre).filter((c) => c.lieu); }
+
+  /** Contenants mobiles réels (hors types), où qu'ils soient. */
+  mobiles(centre) {
+    return this.racines(centre).flatMap((r) => this.descendants(r.id)).filter((c) => c.categorie === 'mobile');
   }
 
   /** Inventaires types (tronc commun, communs à tous les centres). */

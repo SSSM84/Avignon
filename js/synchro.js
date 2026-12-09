@@ -6,6 +6,7 @@
 // grâce à idSaisie), puis on relit tout ; tant que la file n'est pas vide, l'appareil garde sa version.
 
 import { charger, sauver } from './stockage.js';
+import { Photos, estLocale } from './photos.js';
 
 export const URL_API = ''; // ex. 'https://script.google.com/macros/s/…/exec' si le front n'est pas servi par Apps Script
 
@@ -25,10 +26,49 @@ let enCours = null;
  * Envoie la file puis relit le serveur. Renvoie { donnees } (structure + état du serveur) si la file est vide
  * après l'envoi, { donnees: null } sinon ; lève une erreur si le serveur est injoignable.
  */
+/**
+ * Envoie d'abord les photos prises sur l'appareil ('local-…') que la file d'attente mentionne, puis remplace
+ * leur identifiant par celui de Drive dans la file. Renvoie la table locale → Drive, que l'appli applique à sa structure.
+ */
+async function envoyerPhotos() {
+  const traductions = {};
+  const texte = JSON.stringify(charger.file());
+  const locales = [...new Set(texte.match(/local-[a-z0-9]{6,40}/g) || [])];
+  for (const locale of locales) {
+    const donnees = await Photos.lire(locale);
+    let distante = '';
+    if (donnees) {
+      const r = await appeler({ action: 'envoyerPhoto', donnees });
+      if (!r || !r.ok) throw new Error((r && r.erreur) || 'Photo refusée');
+      distante = r.id;
+      await Photos.ecrire(distante, donnees);
+    }
+    traductions[locale] = distante; // photo perdue sur l'appareil : retirée plutôt que de bloquer la file
+    // La file a pu grossir pendant l'envoi : on relit avant de remplacer.
+    sauver.file(JSON.parse(JSON.stringify(charger.file()).split(`"${locale}"`).join(JSON.stringify(distante))));
+    await Photos.supprimer(locale);
+  }
+  return traductions;
+}
+
+/** Télécharge les photos qui manquent pour le hors ligne, puis oublie celles qui ne servent plus. */
+export async function prechargerPhotos(utiles) {
+  const presentes = new Set(await Photos.cles());
+  for (const id of utiles) {
+    if (presentes.has(id) || estLocale(id)) continue;
+    try {
+      const r = await appeler({ action: 'lirePhoto', id });
+      if (r && r.ok && r.photo) await Photos.ecrire(id, r.photo);
+    } catch (e) { /* réessayé à la prochaine synchronisation */ }
+  }
+  for (const id of presentes) if (!utiles.has(id) && !estLocale(id)) await Photos.supprimer(id);
+}
+
 export function synchroniser() {
   if (!avecServeur()) return Promise.resolve({ donnees: null, local: true });
   if (enCours) return enCours;
   enCours = (async () => {
+    const traductions = await envoyerPhotos();
     const file = charger.file();
     let refuses = [];
     if (file.length) {
@@ -40,11 +80,11 @@ export function synchroniser() {
       // Les saisies refusées par le serveur (donnée invalide) sont retirées aussi, pour ne pas bloquer la file.
       sauver.file(charger.file().filter((s) => !faits.has(s.idSaisie) && !nonRefuses.has(s.idSaisie)));
     }
-    if (charger.file().length) return { donnees: null, refuses };
+    if (charger.file().length) return { donnees: null, refuses, traductions };
     const l = await appeler({ action: 'lire' });
     if (!l || !l.ok) throw new Error((l && l.erreur) || 'Lecture refusée');
     sauver.derniereSynchro(new Date().toISOString());
-    return { donnees: { structure: l.structure, etat: l.etat }, refuses };
+    return { donnees: { structure: l.structure, etat: l.etat }, refuses, traductions };
   })().finally(() => { enCours = null; });
   return enCours;
 }
