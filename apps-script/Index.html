@@ -1304,7 +1304,7 @@ function lancerSynchro() {
     if (!donnees) { majEntete(); return; }
     const s = normaliserStructure(donnees.structure);
     const e2 = { verifs: donnees.etat.verifs || {}, peremptions: donnees.etat.peremptions || {}, historique: donnees.etat.historique || [] };
-    if (!Object.keys(s.centres).length) {
+    if (!Object.keys(s.centres).length && peutModifier()) {
       // Serveur neuf : on y crée le premier centre.
       const id = 'avignon';
       s.centres[id] = normaliserCentre({ id, nom: 'CS Avignon' });
@@ -1509,6 +1509,8 @@ function texteEtat(b) {
  * les dates, les autres non. Ce n'est pas un contrôle d'accès : la qualité est déclarée sur l'appareil.
  */
 const QUALITES_PEREMPTIONS = ['Infirmier', 'Médecin', 'Pharmacien'];
+/** Modifier les inventaires (structure, centres, photos) : administrateurs seulement (Louis, 2026-12-09). */
+const peutModifier = () => !avecServeur() || Boolean(session && session.moi.admin);
 const voitPer = () => (avecServeur() ? Boolean(session && session.moi.peremptions) : Boolean(agent && QUALITES_PEREMPTIONS.includes(agent.qualite)));
 
 function badges(b) {
@@ -1590,7 +1592,8 @@ function majEntete() {
   const r = route();
   document.getElementById('nom-centre').textContent = centreCourant().nom;
   const bg = document.getElementById('bouton-gestion');
-  bg.hidden = !['inv', 'accueil', 'types'].includes(r.ecran) || (avecServeur() && !session);
+  if (gestion && !peutModifier()) gestion = false;
+  bg.hidden = !['inv', 'accueil', 'types'].includes(r.ecran) || !peutModifier();
   bg.setAttribute('aria-pressed', String(gestion));
   bg.textContent = gestion ? 'Terminer' : 'Modifier';
   document.body.classList.toggle('mode-gestion', gestion);
@@ -2166,11 +2169,12 @@ function ecranReglages() {
     <section class="panneau">
       <h2>Centre</h2>
       <label>Centre affiché <select data-act="centre">${Object.values(structure.centres).map((x) => `<option value="${x.id}" ${x.id === centre.id ? 'selected' : ''}>${e(x.nom)}</option>`).join('')}</select></label>
-      <label>Nom du centre <input data-act="centre-nom" value="${e(centre.nom)}"></label>
+      ${peutModifier() ? `<label>Nom du centre <input data-act="centre-nom" value="${e(centre.nom)}"></label>
       <label>Alerte de péremption (jours avant la date) <input type="number" min="1" max="365" inputmode="numeric" class="court" data-act="centre-seuil" value="${centre.alerteJours}"></label>
       <label>Une vérification reste valable (jours) <input type="number" min="1" max="90" inputmode="numeric" class="court" data-act="centre-periodicite" value="${centre.periodicite}"></label>
       <p class="aide">1 = l'inventaire repart de zéro chaque jour (comme MySMUR). 7 = une vérification compte pendant une semaine.</p>
-      <form class="ajout" data-form="ajout-centre"><label>Ajouter un centre <input name="nom" placeholder="ex. CS Carpentras" required></label><button class="bouton">Ajouter</button></form>
+      <form class="ajout" data-form="ajout-centre"><label>Ajouter un centre <input name="nom" placeholder="ex. CS Carpentras" required></label><button class="bouton">Ajouter</button></form>`
+    : `<p class="aide">Alerte de péremption ${centre.alerteJours} jours avant la date · vérification valable ${pluriel(centre.periodicite, 'jour')}. Seuls les administrateurs modifient les inventaires et les centres.</p>`}
     </section>
     <section class="panneau">
       <h2>Données de l'appareil</h2>
@@ -2178,7 +2182,7 @@ function ecranReglages() {
       ${avecServeur() ? '<button type="button" class="bouton" data-act="synchro">Synchroniser maintenant</button>' : ''}
       <div class="actions">
         <button type="button" class="bouton" data-act="exporter">Exporter une sauvegarde</button>
-        <label class="bouton">Importer une sauvegarde<input type="file" accept="application/json,.json" data-act="importer" hidden></label>
+        ${peutModifier() ? '<label class="bouton">Importer une sauvegarde<input type="file" accept="application/json,.json" data-act="importer" hidden></label>' : ''}
         ${avecServeur() && !session.moi.admin ? '' : `<button type="button" class="bouton danger" data-act="demo">${confirmer === 'demo' ? (avecServeur() ? 'Confirmer : envoyer la démo au serveur' : 'Confirmer : tout remplacer') : 'Charger la démonstration'}</button>`}
       </div>
     </section>
@@ -2280,6 +2284,7 @@ function surChangement(ev) {
   const act = t.dataset.act;
   if (!act) return;
   if (act === 'centre') { prefs.centre = t.value; sauver.prefs(prefs); rendre(); return; }
+  if ((act === 'importer' || act.startsWith('centre-') || act.startsWith('c-') || act.startsWith('art-')) && !peutModifier()) return;
   if (act === 'importer') return lireSauvegarde(t.files[0]);
   if (act === 'compte-fonction') { actionCompte('modifierCompte', t.dataset.email, { fonction: t.value }); return; }
   if (act === 'compte-per') { actionCompte('modifierCompte', t.dataset.email, { peremptions: t.checked }); return; }
