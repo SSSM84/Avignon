@@ -8,7 +8,7 @@
 import { charger, sauver } from './stockage.js';
 import { Photos, estLocale } from './photos.js';
 
-export const URL_API = ''; // ex. 'https://script.google.com/macros/s/…/exec' si le front n'est pas servi par Apps Script
+import { URL_API } from './config.js';
 
 export const avecServeur = () => Boolean(window.google && google.script && google.script.run) || Boolean(URL_API);
 

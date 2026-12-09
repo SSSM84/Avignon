@@ -236,6 +236,11 @@ main { flex: 1; width: 100%; max-width: 860px; margin: 0 auto; padding: 16px; ou
   <script>
 (() => {
 'use strict';
+// ===== js/config.js =====
+// Adresse du backend quand l'appli n'est pas servie par Apps Script (GitHub Pages) :
+// l'URL /exec du déploiement « application web » de WEB APP SSSM. Vide = mode local.
+const URL_API = '';
+
 // ===== js/dates.js =====
 // Dates de péremption. Repris de MySMUR (inventaires.js : jour, analyserDate, afficherDate,
 // joursRestants, etatPeremption), rendu pur : « aujourd'hui » et le seuil sont passés en paramètre.
@@ -1095,7 +1100,6 @@ const photosDe = (contenants) => Object.values(contenants).filter((c) => !c.supp
 // grâce à idSaisie), puis on relit tout ; tant que la file n'est pas vide, l'appareil garde sa version.
 
 
-const URL_API = ''; // ex. 'https://script.google.com/macros/s/…/exec' si le front n'est pas servi par Apps Script
 
 const avecServeur = () => Boolean(window.google && google.script && google.script.run) || Boolean(URL_API);
 
