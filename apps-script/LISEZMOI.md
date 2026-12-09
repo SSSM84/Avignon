@@ -8,11 +8,11 @@ Le Raspberry Pi déploie automatiquement à chaque changement de `main` (voir `d
 3. Enregistrer, choisir la fonction **`installer`** dans la liste en haut, **Exécuter**, accepter les autorisations.
    Cela crée le classeur « Check-list SDS84 — données » et le dossier « Check-list SDS84 photos » dans le Drive
    du compte propriétaire du script. Relancer `installer` après la v0.4.0 (Drive) et après la v0.5.0 (envoi de mails).
-   Avant, dans **Paramètres du projet › Propriétés du script**, ajouter `ADMINS` = l'adresse mail du ou des premiers
-   administrateurs (séparées par des virgules).
-4. **Premier administrateur** : ouvrir l'appli, « Demander un accès » avec cette adresse. La demande est validée d'office et un
+   Le premier administrateur (Louis) est inscrit dans `Comptes.gs` (`ADMINS_DEFAUT`) ; d'autres adresses peuvent
+   s'ajouter dans **Paramètres du projet › Propriétés du script**, propriété `ADMINS` (séparées par des virgules).
+4. **Premier administrateur** : ouvrir l'appli, « Demander un accès » avec l'adresse administrateur. La demande est validée d'office et un
    mail arrive pour créer le mot de passe. Ensuite, les autres demandes arrivent par mail aux administrateurs, qui les valident
-   dans l'appli (écran **Comptes**) ; la validation envoie à la personne un lien pour créer son mot de passe (valable 72 h).
+   dans l'appli (écran **Comptes**) ; une fois connecté, on le reste sur l'appareil (session d'un an, prolongée à chaque usage) ; la validation envoie à la personne un lien pour créer son mot de passe (valable 72 h).
    Médecins et infirmiers ont l'accès aux péremptions d'office, les conducteurs VLM/VLI non ; c'est réglable compte par compte.
 5. **Déployer** › Nouveau déploiement › type **Application web** :
    - Exécuter en tant que : **Moi** ;
