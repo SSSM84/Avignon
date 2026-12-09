@@ -214,3 +214,11 @@ main { flex: 1; width: 100%; max-width: 860px; margin: 0 auto; padding: 16px; ou
 .filtres { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
 .filtre { font: inherit; font-size: .9rem; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--bord); background: var(--surface); color: var(--texte); cursor: pointer; }
 .filtre[aria-pressed="true"] { background: var(--texte); color: var(--fond); border-color: var(--texte); }
+
+/* Comptes (administrateurs) */
+ul.comptes { list-style: none; margin: 0; padding: 0; }
+ul.comptes > li { display: flex; flex-direction: column; gap: 4px; padding: 12px 0; border-top: 1px solid #e3e3e3; }
+ul.comptes > li:first-child { border-top: 0; }
+ul.comptes .actions { margin-top: 4px; }
+.reglages-compte { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.reglages-compte .case { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-weight: 400; }

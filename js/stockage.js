@@ -6,7 +6,7 @@
 import { normaliser, nouvelId } from './arbre.js';
 
 const PREFIXE = 'sds84_v1_';
-const CLES = { structure: 'structure', etat: 'etat', brouillons: 'brouillons', file: 'file', agent: 'agent', prefs: 'prefs', synchro: 'synchro' };
+const CLES = { structure: 'structure', etat: 'etat', brouillons: 'brouillons', file: 'file', agent: 'agent', prefs: 'prefs', synchro: 'synchro', session: 'session' };
 
 function lire(cle, defaut) {
   try { return JSON.parse(localStorage.getItem(PREFIXE + cle)) || defaut; } catch (e) { return defaut; }
@@ -44,6 +44,7 @@ export const charger = {
   agent: () => lire(CLES.agent, null),
   prefs: () => lire(CLES.prefs, { centre: '' }),
   derniereSynchro: () => lire(CLES.synchro, ''),
+  session: () => lire(CLES.session, null), // { jeton, moi } : compte connecté (mode serveur)
 };
 
 export const sauver = {
@@ -54,6 +55,7 @@ export const sauver = {
   agent: (v) => ecrire(CLES.agent, v),
   prefs: (v) => ecrire(CLES.prefs, v),
   derniereSynchro: (v) => ecrire(CLES.synchro, v),
+  session: (v) => ecrire(CLES.session, v),
 };
 
 /** Ajoute une saisie à la file d'attente ; false si la mémoire de l'appareil est pleine. */

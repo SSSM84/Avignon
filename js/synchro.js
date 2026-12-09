@@ -12,13 +12,29 @@ import { URL_API } from './config.js';
 
 export const avecServeur = () => Boolean(window.google && google.script && google.script.run) || Boolean(URL_API);
 
-function appeler(requete) {
+/** Appel brut (actions publiques : infos, demanderAcces, connexion, creerMotDePasse, oubli). */
+export function appelerApi(requete) {
   if (window.google && google.script && google.script.run) {
     return new Promise((ok, ko) => google.script.run.withSuccessHandler(ok).withFailureHandler(ko).api(requete));
   }
   return fetch(URL_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(requete) })
     .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); });
 }
+
+/** Erreur levée quand le serveur refuse la session (jeton expiré, compte désactivé) : l'appli redemande la connexion. */
+export class SessionRefusee extends Error {}
+
+/** Appel avec la session de l'appareil. */
+async function appeler(requete) {
+  const session = charger.session();
+  if (!session) throw new SessionRefusee('Non connecté');
+  const r = await appelerApi({ ...requete, jeton: session.jeton });
+  if (r && r.code === 'SESSION') throw new SessionRefusee(r.erreur || 'Session expirée');
+  return r;
+}
+
+/** Actions d'administration et autres appels ponctuels avec la session. */
+export const appelerConnecte = appeler;
 
 let enCours = null;
 
@@ -84,7 +100,8 @@ export function synchroniser() {
     const l = await appeler({ action: 'lire' });
     if (!l || !l.ok) throw new Error((l && l.erreur) || 'Lecture refusée');
     sauver.derniereSynchro(new Date().toISOString());
-    return { donnees: { structure: l.structure, etat: l.etat }, refuses, traductions };
+    if (l.jeton && charger.session()) sauver.session({ jeton: l.jeton, moi: l.moi }); // session prolongée, droits à jour
+    return { donnees: { structure: l.structure, etat: l.etat }, refuses, traductions, moi: l.moi, demandes: l.demandes || 0 };
   })().finally(() => { enCours = null; });
   return enCours;
 }

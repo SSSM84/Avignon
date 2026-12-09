@@ -224,6 +224,14 @@ main { flex: 1; width: 100%; max-width: 860px; margin: 0 auto; padding: 16px; ou
 .filtre { font: inherit; font-size: .9rem; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--bord); background: var(--surface); color: var(--texte); cursor: pointer; }
 .filtre[aria-pressed="true"] { background: var(--texte); color: var(--fond); border-color: var(--texte); }
 
+/* Comptes (administrateurs) */
+ul.comptes { list-style: none; margin: 0; padding: 0; }
+ul.comptes > li { display: flex; flex-direction: column; gap: 4px; padding: 12px 0; border-top: 1px solid #e3e3e3; }
+ul.comptes > li:first-child { border-top: 0; }
+ul.comptes .actions { margin-top: 4px; }
+.reglages-compte { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.reglages-compte .case { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-weight: 400; }
+
 </style>
 </head>
 <body>
@@ -784,7 +792,7 @@ function repercuterEnChaine(t, m, choisis = exemplairesDe(t, m.id)) {
 
 
 const PREFIXE = 'sds84_v1_';
-const CLES = { structure: 'structure', etat: 'etat', brouillons: 'brouillons', file: 'file', agent: 'agent', prefs: 'prefs', synchro: 'synchro' };
+const CLES = { structure: 'structure', etat: 'etat', brouillons: 'brouillons', file: 'file', agent: 'agent', prefs: 'prefs', synchro: 'synchro', session: 'session' };
 
 function lire(cle, defaut) {
   try { return JSON.parse(localStorage.getItem(PREFIXE + cle)) || defaut; } catch (e) { return defaut; }
@@ -822,6 +830,7 @@ const charger = {
   agent: () => lire(CLES.agent, null),
   prefs: () => lire(CLES.prefs, { centre: '' }),
   derniereSynchro: () => lire(CLES.synchro, ''),
+  session: () => lire(CLES.session, null), // { jeton, moi } : compte connecté (mode serveur)
 };
 
 const sauver = {
@@ -832,6 +841,7 @@ const sauver = {
   agent: (v) => ecrire(CLES.agent, v),
   prefs: (v) => ecrire(CLES.prefs, v),
   derniereSynchro: (v) => ecrire(CLES.synchro, v),
+  session: (v) => ecrire(CLES.session, v),
 };
 
 /** Ajoute une saisie à la file d'attente ; false si la mémoire de l'appareil est pleine. */
@@ -1103,13 +1113,29 @@ const photosDe = (contenants) => Object.values(contenants).filter((c) => !c.supp
 
 const avecServeur = () => Boolean(window.google && google.script && google.script.run) || Boolean(URL_API);
 
-function appeler(requete) {
+/** Appel brut (actions publiques : infos, demanderAcces, connexion, creerMotDePasse, oubli). */
+function appelerApi(requete) {
   if (window.google && google.script && google.script.run) {
     return new Promise((ok, ko) => google.script.run.withSuccessHandler(ok).withFailureHandler(ko).api(requete));
   }
   return fetch(URL_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(requete) })
     .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); });
 }
+
+/** Erreur levée quand le serveur refuse la session (jeton expiré, compte désactivé) : l'appli redemande la connexion. */
+class SessionRefusee extends Error {}
+
+/** Appel avec la session de l'appareil. */
+async function appeler(requete) {
+  const session = charger.session();
+  if (!session) throw new SessionRefusee('Non connecté');
+  const r = await appelerApi({ ...requete, jeton: session.jeton });
+  if (r && r.code === 'SESSION') throw new SessionRefusee(r.erreur || 'Session expirée');
+  return r;
+}
+
+/** Actions d'administration et autres appels ponctuels avec la session. */
+const appelerConnecte = appeler;
 
 let enCours = null;
 
@@ -1175,7 +1201,8 @@ function synchroniser() {
     const l = await appeler({ action: 'lire' });
     if (!l || !l.ok) throw new Error((l && l.erreur) || 'Lecture refusée');
     sauver.derniereSynchro(new Date().toISOString());
-    return { donnees: { structure: l.structure, etat: l.etat }, refuses, traductions };
+    if (l.jeton && charger.session()) sauver.session({ jeton: l.jeton, moi: l.moi }); // session prolongée, droits à jour
+    return { donnees: { structure: l.structure, etat: l.etat }, refuses, traductions, moi: l.moi, demandes: l.demandes || 0 };
   })().finally(() => { enCours = null; });
   return enCours;
 }
@@ -1186,10 +1213,14 @@ function synchroniser() {
 // des péremptions, historique et réglages.
 
 
-const VERSION = '0.4.0';
+const VERSION = '0.5.0';
 const QUALITES = ['Infirmier', 'Médecin', 'Sapeur-pompier', 'Pharmacien', 'Autre'];
 
 let structure; let etat; let brouillons; let agent; let prefs; let arbre;
+let session = null; // mode serveur : { jeton, moi: { email, nom, prenom, centre, fonction, admin, peremptions } }
+let demandesEnAttente = 0; // administrateurs : demandes d'accès à traiter
+let infosInscription = null; // centres et fonctions proposés dans le formulaire de demande
+let listeComptes = null; // écran Comptes (administrateurs)
 let gestion = false;
 let gommetteChoisie = ''; // sous-contenant dont on pose la gommette (gestion)
 let filtrePer = 'tout'; // péremptions : tout, vecteurs, lieux, mobiles
@@ -1211,11 +1242,16 @@ function demarrer() {
     sauver.structure(structure); sauver.etat(etat);
   }
   brouillons = charger.brouillons();
-  agent = charger.agent();
+  session = avecServeur() ? charger.session() : null;
+  agent = avecServeur() ? agentDeSession() : charger.agent();
   prefs = charger.prefs();
   if (!structure.centres[prefs.centre]) prefs.centre = Object.keys(structure.centres)[0] || '';
   reconstruire();
-  window.addEventListener('hashchange', () => { confirmer = ''; rendre(); window.scrollTo(0, 0); });
+  window.addEventListener('hashchange', () => {
+    confirmer = '';
+    if (route().ecran === 'comptes') listeComptes = null; // liste relue à chaque visite
+    rendre(); window.scrollTo(0, 0);
+  });
   window.addEventListener('online', () => { majEntete(); lancerSynchro(); });
   setInterval(lancerSynchro, 60000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) lancerSynchro(); });
@@ -1242,10 +1278,22 @@ function mettreEnFile(saisie) {
   return ok;
 }
 
+let synchroEnCours = false;
+let synchroARelancer = false; // saisie arrivée pendant une synchro : on en refait une juste après
+
 function lancerSynchro() {
-  if (!avecServeur() || !navigator.onLine) { majEntete(); return; }
-  synchroniser().then(({ donnees, refuses, traductions }) => {
+  if (!avecServeur() || !navigator.onLine || !session) { majEntete(); return; }
+  if (synchroEnCours) { synchroARelancer = true; return; }
+  synchroEnCours = true;
+  let compteChange = false;
+  synchroniser().then(({ donnees, refuses, traductions, moi, demandes }) => {
     etatSynchro = { texte: '', erreur: false };
+    if (moi && session) {
+      compteChange = JSON.stringify(session.moi) !== JSON.stringify(moi) || demandesEnAttente !== (demandes || 0);
+      session = charger.session() || session; agent = agentDeSession(); demandesEnAttente = demandes || 0;
+      if (compteChange) listeComptes = null;
+      if (compteChange && !donnees) rendre({ garder: true });
+    }
     if (traductions && Object.keys(traductions).length) {
       // Photos envoyées : leur identifiant Drive remplace l'identifiant provisoire dans la structure.
       let texte = JSON.stringify(structure);
@@ -1262,7 +1310,7 @@ function lancerSynchro() {
       s.centres[id] = normaliserCentre({ id, nom: 'CS Avignon' });
       mettreEnFile({ action: 'enregistrerCentre', centre: s.centres[id] });
     }
-    const change = canonique(s) !== canonique(structure) || canonique(e2) !== canonique(etat);
+    const change = compteChange || canonique(s) !== canonique(structure) || canonique(e2) !== canonique(etat);
     structure = s; etat = e2;
     sauver.structure(structure); sauver.etat(etat);
     if (!structure.centres[prefs.centre]) { prefs.centre = Object.keys(structure.centres)[0] || ''; sauver.prefs(prefs); }
@@ -1271,7 +1319,167 @@ function lancerSynchro() {
     // On ne redessine pas sous les doigts de quelqu'un qui tape.
     const saisie = document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName);
     if (change && !saisie) rendre({ garder: true }); else majEntete();
-  }).catch((err) => { etatSynchro = { texte: `Serveur injoignable (${err.message || err})`, erreur: true }; majEntete(); });
+  }).catch((err) => {
+    if (err instanceof SessionRefusee) { finirSession('Votre session a expiré ou votre compte a été désactivé. Reconnectez-vous.'); return; }
+    etatSynchro = { texte: `Serveur injoignable (${err.message || err})`, erreur: true }; majEntete();
+  }).finally(() => {
+    synchroEnCours = false;
+    if (synchroARelancer) { synchroARelancer = false; lancerSynchro(); }
+  });
+}
+
+/** Va à l'écran demandé ; si on y est déjà, redessine (sinon l'avis serait consommé par un double rendu). */
+function aller(hash) {
+  if (location.hash === hash || (hash === '#' && !location.hash)) rendre(); else location.hash = hash;
+}
+
+// ---------- Comptes (mode serveur) ----------
+
+function agentDeSession() {
+  if (!session || !session.moi) return null;
+  const m = session.moi;
+  return { nom: `${m.prenom} ${m.nom.toUpperCase()}`, qualite: m.fonction };
+}
+
+function ouvrirSession(r) {
+  session = { jeton: r.jeton, moi: r.moi }; sauver.session(session); agent = agentDeSession();
+  // Centre affiché par défaut : celui d'affectation, s'il existe déjà.
+  const c = Object.values(structure.centres).find((x) => x.id === r.moi.centre || x.nom.toLowerCase() === r.moi.centre.toLowerCase());
+  if (c) { prefs.centre = c.id; sauver.prefs(prefs); }
+  avis = { texte: `Bonjour ${r.moi.prenom}.`, type: 'ok' };
+  aller('#'); lancerSynchro();
+}
+
+function finirSession(texte, type = 'erreur') {
+  session = null; agent = null; demandesEnAttente = 0; listeComptes = null; gestion = false;
+  sauver.session(null);
+  avis = texte ? { texte, type } : null;
+  aller('#connexion');
+}
+
+/** Appel public (connexion, demande…) depuis un formulaire : bouton occupé pendant l'appel, erreur affichée. */
+function envoyerFormulaire(f, requete, suite) {
+  const bouton = f.querySelector('button');
+  if (bouton) { bouton.disabled = true; bouton.dataset.texte = bouton.textContent; bouton.textContent = 'Patientez…'; }
+  appelerApi(requete).then((r) => {
+    if (!r || !r.ok) throw new Error((r && r.erreur) || 'Refusé par le serveur');
+    suite(r);
+  }).catch((err) => {
+    avis = { texte: navigator.onLine ? (err.message || String(err)) : 'Pas de réseau : réessayez une fois connecté.', type: 'erreur' };
+    rendre({ garder: true });
+  });
+}
+
+function actionCompte(action, email, compte) {
+  appelerConnecte({ action, email, compte }).then((r) => {
+    if (!r || !r.ok) throw new Error((r && r.erreur) || 'Refusé');
+    listeComptes = r.comptes; demandesEnAttente = r.comptes.filter((x) => x.statut === 'en attente').length;
+    avis = { texte: { validerCompte: 'Compte validé : un mail lui a été envoyé pour créer son mot de passe.', refuserCompte: 'Fait.',
+      renvoyerLien: 'Lien renvoyé par mail.', modifierCompte: 'Compte modifié.' }[action], type: 'ok' };
+  }).catch((err) => {
+    if (err instanceof SessionRefusee) { finirSession('Session expirée : reconnectez-vous.'); return; }
+    avis = { texte: err.message || String(err), type: 'erreur' };
+  }).finally(() => { if (route().ecran === 'comptes') rendre({ garder: true }); });
+}
+
+const SAISIE_MAIL = 'type="email" name="email" required autocomplete="email" inputmode="email" autocapitalize="off" spellcheck="false"';
+
+function ecranConnexion() {
+  return `${blocAvis()}<div class="titre-ecran"><h1>Connexion</h1></div>
+    <form class="panneau" data-form="connexion">
+      <label>Adresse mail <input ${SAISIE_MAIL}></label>
+      <label>Mot de passe <input type="password" name="mdp" required autocomplete="current-password"></label>
+      <button class="bouton principal">Se connecter</button>
+    </form>
+    <nav class="liens"><a class="bouton" href="#demande">Première fois ? Demander un accès</a><a class="bouton" href="#oubli">Mot de passe oublié</a></nav>`;
+}
+
+function ecranDemande() {
+  if (!infosInscription) {
+    appelerApi({ action: 'infos' }).then((r) => { if (r && r.ok) { infosInscription = r; if (route().ecran === 'demande') rendre({ garder: true }); } }).catch(() => {});
+  }
+  const i = infosInscription || { centres: [], fonctions: ['Médecin', 'Infirmier', 'Conducteur VLM/VLI'] };
+  return `${blocAvis()}<nav class="fil"><a href="#connexion">Connexion</a></nav><div class="titre-ecran"><h1>Demander un accès</h1></div>
+    <form class="panneau" data-form="demande">
+      <p class="aide">Votre demande est envoyée aux administrateurs. Une fois validée, vous recevrez un mail pour créer votre mot de passe.</p>
+      <label>Nom <input name="nom" required autocomplete="family-name"></label>
+      <label>Prénom <input name="prenom" required autocomplete="given-name"></label>
+      <label>CS d'affectation <input name="centre" required list="liste-centres" placeholder="ex. CS Avignon"></label>
+      <datalist id="liste-centres">${i.centres.map((c) => `<option value="${e(c.nom)}">`).join('')}</datalist>
+      <label>Adresse mail <input ${SAISIE_MAIL}></label>
+      <label>Fonction <select name="fonction" required><option value="">Choisir…</option>${i.fonctions.map((x) => `<option>${e(x)}</option>`).join('')}</select></label>
+      <button class="bouton principal">Envoyer la demande</button>
+    </form>`;
+}
+
+function ecranOubli() {
+  return `${blocAvis()}<nav class="fil"><a href="#connexion">Connexion</a></nav><div class="titre-ecran"><h1>Mot de passe oublié</h1></div>
+    <form class="panneau" data-form="oubli">
+      <p class="aide">Vous recevrez un mail avec un lien pour choisir un nouveau mot de passe.</p>
+      <label>Adresse mail <input ${SAISIE_MAIL}></label>
+      <button class="bouton principal">Recevoir le lien</button>
+    </form>`;
+}
+
+function ecranMotDePasse() {
+  return `${blocAvis()}<div class="titre-ecran"><h1>Créer votre mot de passe</h1></div>
+    <form class="panneau" data-form="mdp">
+      <p class="aide">Au moins 8 caractères. Il vous sera demandé à chaque connexion sur un nouvel appareil.</p>
+      <label>Mot de passe <input type="password" name="mdp" required minlength="8" autocomplete="new-password"></label>
+      <label>Confirmation <input type="password" name="mdp2" required minlength="8" autocomplete="new-password"></label>
+      <button class="bouton principal">Enregistrer et se connecter</button>
+    </form>`;
+}
+
+function ecranComptes() {
+  const fil = '<nav class="fil"><a href="#">Accueil</a></nav><div class="titre-ecran"><h1>Comptes</h1></div>';
+  if (!session || !session.moi.admin) return `${blocAvis()}${fil}<p class="avis">Réservé aux administrateurs.</p>`;
+  if (!listeComptes) {
+    appelerConnecte({ action: 'comptes' }).then((r) => {
+      if (!r || !r.ok) throw new Error((r && r.erreur) || 'Refusé');
+      listeComptes = r.comptes; demandesEnAttente = r.comptes.filter((x) => x.statut === 'en attente').length;
+    }).catch((err) => {
+      if (err instanceof SessionRefusee) { finirSession('Session expirée : reconnectez-vous.'); return; }
+      listeComptes = []; avis = { texte: `Liste indisponible (${err.message || err}).`, type: 'erreur' };
+    }).finally(() => { if (route().ecran === 'comptes' && session) rendre({ garder: true }); });
+    return `${blocAvis()}${fil}<p class="aide">Chargement…</p>`;
+  }
+  const qui = (x) => `<strong>${e(x.prenom)} ${e(x.nom.toUpperCase())}</strong> <span class="aide">${e(x.fonction)} · ${e(x.centre)} · ${e(x.email)}</span>`;
+  const attente = listeComptes.filter((x) => x.statut === 'en attente');
+  const actifs = listeComptes.filter((x) => x.statut === 'actif');
+  const autres = listeComptes.filter((x) => x.statut !== 'en attente' && x.statut !== 'actif');
+  const fonctions = (infosInscription && infosInscription.fonctions) || ['Médecin', 'Infirmier', 'Conducteur VLM/VLI'];
+  return `${blocAvis()}${fil}
+    <section class="panneau"><h2>Demandes en attente (${attente.length})</h2>
+      ${attente.length ? `<ul class="comptes">${attente.map((x) => `<li>${qui(x)}<span class="aide">Demandé le ${dateHeure(x.demande)}</span>
+        <span class="actions"><button type="button" class="bouton principal petit" data-act="compte-valider" data-email="${e(x.email)}">Valider</button>
+        <button type="button" class="bouton danger petit" data-act="compte-refuser" data-email="${e(x.email)}">Refuser</button></span></li>`).join('')}</ul>` : '<p class="aide">Aucune demande.</p>'}
+    </section>
+    <section class="panneau"><h2>Comptes actifs (${actifs.length})</h2>
+      <ul class="comptes">${actifs.map((x) => `<li>${qui(x)}
+        <span class="aide">${x.motDePasse ? (x.connexion ? `Dernière connexion le ${dateHeure(x.connexion)}` : 'Jamais connecté') : 'Mot de passe pas encore créé'}${x.validePar ? ` · validé par ${e(x.validePar)}` : ''}</span>
+        <span class="reglages-compte">
+          <select data-act="compte-fonction" data-email="${e(x.email)}" aria-label="Fonction">${fonctions.map((f) => `<option ${f === x.fonction ? 'selected' : ''}>${e(f)}</option>`).join('')}</select>
+          <label class="case"><input type="checkbox" data-act="compte-per" data-email="${e(x.email)}" ${x.peremptions ? 'checked' : ''}> Péremptions</label>
+          <label class="case"><input type="checkbox" data-act="compte-admin" data-email="${e(x.email)}" ${x.admin ? 'checked' : ''} ${x.email === session.moi.email ? 'disabled' : ''}> Administrateur</label>
+        </span>
+        <span class="actions">${x.motDePasse ? '' : `<button type="button" class="bouton petit" data-act="compte-lien" data-email="${e(x.email)}">Renvoyer le mail</button>`}
+        ${x.email === session.moi.email ? '' : `<button type="button" class="bouton danger petit" data-act="compte-refuser" data-email="${e(x.email)}">${confirmer === `refuser:${x.email}` ? 'Confirmer la désactivation' : 'Désactiver'}</button>`}</span>
+      </li>`).join('')}</ul>
+    </section>
+    ${autres.length ? `<details class="panneau"><summary>Refusés ou désactivés (${autres.length})</summary><ul class="comptes">${autres.map((x) => `<li>${qui(x)}<span class="aide">${e(x.statut)}</span>
+      <span class="actions"><button type="button" class="bouton petit" data-act="compte-valider" data-email="${e(x.email)}">Réactiver</button></span></li>`).join('')}</ul></details>` : ''}`;
+}
+
+function blocMonCompte() {
+  const m = session.moi;
+  const n = charger.file().length;
+  return `<section class="panneau">
+    <h2>Mon compte</h2>
+    <p>${e(m.prenom)} ${e(m.nom.toUpperCase())} · ${e(m.fonction)} · ${e(m.centre)}<br><span class="aide">${e(m.email)}${m.admin ? ' · administrateur' : ''} · péremptions ${m.peremptions ? 'autorisées' : 'non autorisées'}</span></p>
+    ${n ? `<p class="avis erreur">${pluriel(n, 'saisie')} pas encore envoyée${n > 1 ? 's' : ''} : se déconnecter maintenant ${n > 1 ? 'les' : 'la'} perdrait.</p>` : ''}
+    <button type="button" class="bouton danger" data-act="deconnexion">${confirmer === 'deconnexion' ? 'Confirmer la déconnexion' : 'Se déconnecter'}</button>
+  </section>`;
 }
 
 const centreCourant = () => structure.centres[prefs.centre] || normaliserCentre({ id: '', nom: '' });
@@ -1301,7 +1509,7 @@ function texteEtat(b) {
  * les dates, les autres non. Ce n'est pas un contrôle d'accès : la qualité est déclarée sur l'appareil.
  */
 const QUALITES_PEREMPTIONS = ['Infirmier', 'Médecin', 'Pharmacien'];
-const voitPer = () => Boolean(agent && QUALITES_PEREMPTIONS.includes(agent.qualite));
+const voitPer = () => (avecServeur() ? Boolean(session && session.moi.peremptions) : Boolean(agent && QUALITES_PEREMPTIONS.includes(agent.qualite)));
 
 function badges(b) {
   const l = [];
@@ -1350,7 +1558,8 @@ function blocAvis() {
 function route() {
   const h = decodeURIComponent(location.hash.slice(1));
   if (h.startsWith('inv=')) return { ecran: 'inv', id: h.slice(4) };
-  if (['per', 'hist', 'reglages', 'types', 'mobiles'].includes(h)) return { ecran: h };
+  if (h.startsWith('mdp=')) return { ecran: 'mdp', lien: h.slice(4) };
+  if (['per', 'hist', 'reglages', 'types', 'mobiles', 'comptes', 'connexion', 'demande', 'oubli'].includes(h)) return { ecran: h };
   return { ecran: 'accueil' };
 }
 
@@ -1358,7 +1567,13 @@ function rendre({ garder = false } = {}) {
   const y = window.scrollY;
   const r = route();
   let html;
-  if (r.ecran === 'inv') html = ecranInventaire(r.id);
+  const hors = avecServeur() && !session; // mode serveur sans connexion : seuls les écrans de compte
+  if (r.ecran === 'mdp') html = ecranMotDePasse();
+  else if (r.ecran === 'demande' && hors) html = ecranDemande();
+  else if (r.ecran === 'oubli' && hors) html = ecranOubli();
+  else if (hors) html = ecranConnexion();
+  else if (r.ecran === 'comptes') html = ecranComptes();
+  else if (r.ecran === 'inv') html = ecranInventaire(r.id);
   else if (r.ecran === 'per') html = ecranPeremptions();
   else if (r.ecran === 'hist') html = ecranHistorique();
   else if (r.ecran === 'reglages') html = ecranReglages();
@@ -1375,7 +1590,7 @@ function majEntete() {
   const r = route();
   document.getElementById('nom-centre').textContent = centreCourant().nom;
   const bg = document.getElementById('bouton-gestion');
-  bg.hidden = !['inv', 'accueil', 'types'].includes(r.ecran);
+  bg.hidden = !['inv', 'accueil', 'types'].includes(r.ecran) || (avecServeur() && !session);
   bg.setAttribute('aria-pressed', String(gestion));
   bg.textContent = gestion ? 'Terminer' : 'Modifier';
   document.body.classList.toggle('mode-gestion', gestion);
@@ -1413,7 +1628,8 @@ function ecranAccueil() {
   const centres = Object.values(structure.centres);
   const nbMobiles = mobilesHauts(centre.id).length;
   return `${blocAvis()}
-    ${agent ? '' : blocIdentification()}
+    ${agent || avecServeur() ? '' : blocIdentification()}
+    ${demandesEnAttente && session && session.moi.admin ? `<a class="alerte-peremption orange" href="#comptes"><strong>Comptes</strong> : ${pluriel(demandesEnAttente, 'demande d\'accès', 'demandes d\'accès')} à valider ›</a>` : ''}
     <div class="titre-ecran">
       <h1>Vecteurs</h1>
       ${centres.length > 1 ? `<select data-act="centre" aria-label="Centre">${centres.map((x) => `<option value="${x.id}" ${x.id === centre.id ? 'selected' : ''}>${e(x.nom)}</option>`).join('')}</select>` : ''}
@@ -1427,6 +1643,7 @@ function ecranAccueil() {
     ${gestion ? `<form class="panneau ajout" data-form="ajout-lieu"><label>Nouveau lieu (pharmacie, réserve) <input name="nom" placeholder="ex. Pharmacie CS Avignon" required></label><button class="bouton">Ajouter</button></form>` : ''}
     <nav class="liens">
       ${voitPer() ? '<a class="bouton" href="#per">Toutes les péremptions</a>' : ''}
+      ${session && session.moi.admin ? '<a class="bouton" href="#comptes">Comptes</a>' : ''}
       ${nbMobiles ? `<a class="bouton" href="#mobiles">Contenants mobiles (${nbMobiles})</a>` : ''}
       <a class="bouton" href="#types">Inventaires types</a>
       <a class="bouton" href="#hist">Historique</a>
@@ -1876,6 +2093,7 @@ function majPeremption(idC, idA, saisie) {
 }
 
 function blocAccesPer() {
+  if (avecServeur()) return '<p class="avis">Votre compte n\'a pas accès aux péremptions. Un administrateur peut vous l\'ouvrir (écran « Comptes »).</p>';
   return `<p class="avis">Les péremptions sont réservées aux ${QUALITES_PEREMPTIONS.map((q) => q.toLowerCase() + 's').join(', ').replace(/, ([^,]*)$/, ' et $1')}. Votre qualité se règle dans <a href="#reglages">Réglages</a>.</p>`;
 }
 
@@ -1944,7 +2162,7 @@ function ecranReglages() {
   const centre = centreCourant();
   const file = charger.file();
   return `${blocAvis()}<nav class="fil"><a href="#">Accueil</a></nav><div class="titre-ecran"><h1>Réglages</h1></div>
-    ${blocIdentification()}
+    ${avecServeur() ? blocMonCompte() : blocIdentification()}
     <section class="panneau">
       <h2>Centre</h2>
       <label>Centre affiché <select data-act="centre">${Object.values(structure.centres).map((x) => `<option value="${x.id}" ${x.id === centre.id ? 'selected' : ''}>${e(x.nom)}</option>`).join('')}</select></label>
@@ -1961,7 +2179,7 @@ function ecranReglages() {
       <div class="actions">
         <button type="button" class="bouton" data-act="exporter">Exporter une sauvegarde</button>
         <label class="bouton">Importer une sauvegarde<input type="file" accept="application/json,.json" data-act="importer" hidden></label>
-        <button type="button" class="bouton danger" data-act="demo">${confirmer === 'demo' ? (avecServeur() ? 'Confirmer : envoyer la démo au serveur' : 'Confirmer : tout remplacer') : 'Charger la démonstration'}</button>
+        ${avecServeur() && !session.moi.admin ? '' : `<button type="button" class="bouton danger" data-act="demo">${confirmer === 'demo' ? (avecServeur() ? 'Confirmer : envoyer la démo au serveur' : 'Confirmer : tout remplacer') : 'Charger la démonstration'}</button>`}
       </div>
     </section>
     <p class="aide">Check-list SDS84 · version ${VERSION}</p>`;
@@ -1983,6 +2201,22 @@ function surClic(ev) {
   if (act === 'exporter') return telecharger();
   if (act === 'per-filtre') { filtrePer = cible.dataset.valeur; rendre({ garder: true }); return; }
   if (act === 'synchro') { lancerSynchro(); return; }
+  if (act === 'deconnexion') {
+    if (confirmer !== 'deconnexion') { confirmer = 'deconnexion'; rendre({ garder: true }); return; }
+    confirmer = '';
+    // On efface tout ce que l'appareil garde (données, dates, file non envoyée) : la personne suivante repart de zéro.
+    toutEffacer();
+    structure = normaliserStructure({}); etat = { verifs: {}, peremptions: {}, historique: [] }; brouillons = { jour: '', liste: {} };
+    prefs = { centre: '' }; reconstruire();
+    finirSession('Vous êtes déconnecté.', 'ok'); return;
+  }
+  if (act === 'compte-valider') { actionCompte('validerCompte', cible.dataset.email); return; }
+  if (act === 'compte-lien') { actionCompte('renvoyerLien', cible.dataset.email); return; }
+  if (act === 'compte-refuser') {
+    const x = (listeComptes || []).find((y) => y.email === cible.dataset.email);
+    if (x && x.statut === 'actif' && confirmer !== `refuser:${x.email}`) { confirmer = `refuser:${x.email}`; rendre({ garder: true }); return; }
+    confirmer = ''; actionCompte('refuserCompte', cible.dataset.email); return;
+  }
   if (act === 'demo') {
     if (confirmer !== 'demo') { confirmer = 'demo'; rendre({ garder: true }); return; }
     toutEffacer(); confirmer = '';
@@ -1990,6 +2224,7 @@ function surClic(ev) {
     structure = normaliserStructure(d.structure); etat = d.etat; brouillons = { jour: '', liste: {} };
     prefs = { centre: 'avignon' };
     sauver.structure(structure); sauver.etat(etat); sauver.prefs(prefs); if (agentGarde) { agent = agentGarde; sauver.agent(agentGarde); }
+    if (session) sauver.session(session); // la démo ne déconnecte pas
     if (avecServeur()) { mettreToutEnFile(structure, etat); lancerSynchro(); }
     reconstruire(); avis = { texte: avecServeur() ? 'Démonstration chargée et envoyée au serveur.' : 'Données de démonstration rechargées.', type: 'ok' }; location.hash = '#'; rendre(); return;
   }
@@ -2046,6 +2281,9 @@ function surChangement(ev) {
   if (!act) return;
   if (act === 'centre') { prefs.centre = t.value; sauver.prefs(prefs); rendre(); return; }
   if (act === 'importer') return lireSauvegarde(t.files[0]);
+  if (act === 'compte-fonction') { actionCompte('modifierCompte', t.dataset.email, { fonction: t.value }); return; }
+  if (act === 'compte-per') { actionCompte('modifierCompte', t.dataset.email, { peremptions: t.checked }); return; }
+  if (act === 'compte-admin') { actionCompte('modifierCompte', t.dataset.email, { admin: t.checked }); return; }
   if (act.startsWith('centre-')) {
     const centre = structure.centres[prefs.centre];
     if (!centre) return;
@@ -2117,6 +2355,22 @@ function surEnvoi(ev) {
   const donnees = Object.fromEntries(new FormData(f));
   const nom = String(donnees.nom || '').trim();
   switch (f.dataset.form) {
+    case 'connexion':
+      envoyerFormulaire(f, { action: 'connexion', email: donnees.email, mdp: donnees.mdp }, ouvrirSession); break;
+    case 'demande':
+      envoyerFormulaire(f, { action: 'demanderAcces', nom, prenom: donnees.prenom, centre: donnees.centre, email: donnees.email, fonction: donnees.fonction }, (r) => {
+        avis = { texte: r.message, type: 'ok' }; aller('#connexion');
+      }); break;
+    case 'oubli':
+      envoyerFormulaire(f, { action: 'oubli', email: donnees.email }, (r) => { avis = { texte: r.message, type: 'ok' }; aller('#connexion'); }); break;
+    case 'mdp': {
+      if (donnees.mdp !== donnees.mdp2) { avis = { texte: 'Les deux mots de passe ne sont pas identiques.', type: 'erreur' }; rendre(); return; }
+      const r = route();
+      envoyerFormulaire(f, { action: 'creerMotDePasse', lien: r.lien, mdp: donnees.mdp }, (x) => {
+        history.replaceState(null, '', location.pathname); // le lien ne sert qu'une fois : on l'enlève de l'adresse
+        ouvrirSession(x);
+      }); break;
+    }
     case 'agent':
       if (!nom) return;
       agent = { nom, qualite: donnees.qualite || '' }; sauver.agent(agent);
