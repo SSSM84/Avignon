@@ -183,3 +183,34 @@ main { flex: 1; width: 100%; max-width: 860px; margin: 0 auto; padding: 16px; ou
 .carte.type { border-left-color: #7e57c2; border-style: dashed; border-left-style: solid; }
 @media (prefers-color-scheme: dark) { .bandeau.type { background: #241a3a; color: #d1c4e9; border-color: #4a3a6e; } }
 .pied .erreur, #etat-reseau.erreur { color: var(--rouge); }
+
+/* Photos et gommettes (comme MySMUR) */
+.photo { position: relative; margin: 0 0 14px; border-radius: var(--rayon); overflow: hidden; background: var(--gris-clair); border: 1px solid var(--bord); line-height: 0; }
+.photo img { display: block; width: 100%; height: auto; min-height: 120px; }
+.photo img.attente, .photo img.absente { min-height: 200px; }
+.photo img.absente::after { content: ''; }
+.photo.edition { outline: 3px dashed var(--bleu); outline-offset: -3px; cursor: crosshair; }
+.gommette {
+  position: absolute; transform: translate(-50%, -50%); width: 40px; height: 40px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; line-height: 1; text-decoration: none;
+  font-weight: 800; font-size: .85rem; color: #fff; border: 3px solid #fff; box-shadow: 0 1px 6px rgba(0,0,0,.45);
+  background: #1d4ed8;
+}
+.gommette.encours { background: #c25e00; }
+.gommette.fait { background: #2e7d32; }
+.gommette.anomalie { background: #b71c1c; }
+.gommette.vide { background: #757575; }
+.gommette.type { background: #7e57c2; }
+.gommette.choisie { outline: 4px solid #ffeb3b; outline-offset: 2px; }
+.gom-per { position: absolute; top: -8px; right: -8px; min-width: 20px; height: 20px; border-radius: 10px; font-size: .75rem;
+  display: flex; align-items: center; justify-content: center; border: 2px solid #fff; color: #fff; padding: 0 3px; }
+.gom-per.perime { background: #c62828; }
+.gom-per.proche { background: #ef6c00; }
+.gom-per.sans-date { background: #757575; }
+.carte.avec-photo { padding-top: 0; overflow: hidden; }
+.carte .vignette { display: block; margin: 0 -14px 4px; width: calc(100% + 28px); max-width: none; height: 120px; object-fit: cover; background: var(--gris-clair); }
+.carte-ou { font-size: .85rem; color: var(--doux); }
+.titre-section { margin: 22px 0 10px; font-size: 1.15rem; }
+.filtres { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+.filtre { font: inherit; font-size: .9rem; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--bord); background: var(--surface); color: var(--texte); cursor: pointer; }
+.filtre[aria-pressed="true"] { background: var(--texte); color: var(--fond); border-color: var(--texte); }

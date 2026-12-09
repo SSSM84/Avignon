@@ -6,11 +6,11 @@ import { fileURLToPath } from 'node:url';
 
 const racine = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const lire = (f) => fs.readFileSync(path.join(racine, f), 'utf8');
-const ORDRE = ['js/dates.js', 'js/arbre.js', 'js/types.js', 'js/stockage.js', 'js/demo.js', 'js/synchro.js', 'js/app.js'];
+const ORDRE = ['js/config.js', 'js/dates.js', 'js/arbre.js', 'js/types.js', 'js/stockage.js', 'js/demo.js', 'js/photos.js', 'js/synchro.js', 'js/app.js'];
 
 const code = ORDRE.map((f) => `// ===== ${f} =====\n${lire(f)
   .replace(/^import[\s\S]*?from '[^']+';\n/gm, '')
-  .replace(/^export (?=(const|function|class|let) )/gm, '')}`).join('\n');
+  .replace(/^export (?=(const|function|class|let|async) )/gm, '')}`).join('\n');
 
 const icone = `data:image/svg+xml,${encodeURIComponent(lire('icons/icone.svg').trim())}`;
 let html = lire('index.html')

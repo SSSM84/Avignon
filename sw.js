@@ -1,9 +1,9 @@
 // Service worker : l'appli fonctionne hors ligne (dans un coffre de véhicule, sans réseau).
 // Règle reprise de MySMUR : changer CACHE à chaque modification d'un fichier de la liste.
-const CACHE = 'checklist-sds84-v4';
+const CACHE = 'checklist-sds84-v6';
 const FICHIERS = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
-  'js/app.js', 'js/arbre.js', 'js/dates.js', 'js/stockage.js', 'js/demo.js', 'js/types.js', 'js/synchro.js',
+  'js/app.js', 'js/arbre.js', 'js/dates.js', 'js/stockage.js', 'js/demo.js', 'js/types.js', 'js/synchro.js', 'js/photos.js', 'js/config.js',
   'icons/icone.svg', 'icons/icone-192.png', 'icons/icone-512.png', 'icons/apple-touch-icon.png',
 ];
 

@@ -8,18 +8,21 @@ import {
   bilan, apresValidation, alertesPeremption, datePeremption, verifEnCours,
 } from './arbre.js';
 import { charger, sauver, ajouterAFile, mettreToutEnFile, exporter, importer, normaliserStructure, normaliserCentre, toutEffacer } from './stockage.js';
-import { synchroniser, avecServeur } from './synchro.js';
+import { synchroniser, avecServeur, prechargerPhotos } from './synchro.js';
+import { Photos, reduire, photosDe, estLocale } from './photos.js';
 import { donneesDemo } from './demo.js';
 import {
   canonique, copierDepuisModele, repercuter, repercuterEnChaine, personnalisations, enRetard,
   exemplairesReels, racineExemplaire, LIBELLES,
 } from './types.js';
 
-export const VERSION = '0.3.0';
+export const VERSION = '0.4.0';
 const QUALITES = ['Infirmier', 'Médecin', 'Sapeur-pompier', 'Pharmacien', 'Autre'];
 
 let structure; let etat; let brouillons; let agent; let prefs; let arbre;
 let gestion = false;
+let gommetteChoisie = ''; // sous-contenant dont on pose la gommette (gestion)
+let filtrePer = 'tout'; // péremptions : tout, vecteurs, lieux, mobiles
 let confirmer = '';
 let avis = null; // { texte, type }
 const zone = document.getElementById('zone');
@@ -71,9 +74,15 @@ function mettreEnFile(saisie) {
 
 function lancerSynchro() {
   if (!avecServeur() || !navigator.onLine) { majEntete(); return; }
-  synchroniser().then(({ donnees, refuses }) => {
+  synchroniser().then(({ donnees, refuses, traductions }) => {
     etatSynchro = { texte: '', erreur: false };
-    if (refuses && refuses.length) avis = { texte: `Refusé par le serveur : ${refuses.map((x) => x.erreur).join(' ; ')}`, type: 'erreur' };
+    if (traductions && Object.keys(traductions).length) {
+      // Photos envoyées : leur identifiant Drive remplace l'identifiant provisoire dans la structure.
+      let texte = JSON.stringify(structure);
+      Object.entries(traductions).forEach(([l, d]) => { texte = texte.split(`"${l}"`).join(JSON.stringify(d)); });
+      structure = normaliserStructure(JSON.parse(texte)); sauver.structure(structure); reconstruire();
+    }
+    if (refuses && refuses.length) avis = { texte: `Refusé par le serveur : ${[...new Set(refuses.map((x) => x.erreur))].join(' ; ')}`, type: 'erreur' };
     if (!donnees) { majEntete(); return; }
     const s = normaliserStructure(donnees.structure);
     const e2 = { verifs: donnees.etat.verifs || {}, peremptions: donnees.etat.peremptions || {}, historique: donnees.etat.historique || [] };
@@ -88,6 +97,7 @@ function lancerSynchro() {
     sauver.structure(structure); sauver.etat(etat);
     if (!structure.centres[prefs.centre]) { prefs.centre = Object.keys(structure.centres)[0] || ''; sauver.prefs(prefs); }
     reconstruire();
+    prechargerPhotos(new Set(photosDe(structure.contenants))).then(() => afficherPhotos());
     // On ne redessine pas sous les doigts de quelqu'un qui tape.
     const saisie = document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName);
     if (change && !saisie) rendre({ garder: true }); else majEntete();
@@ -116,9 +126,17 @@ function texteEtat(b) {
   return 'À vérifier';
 }
 
+/**
+ * Accès aux péremptions, par qualité (choix de Louis) : infirmiers, médecins et pharmaciens voient et saisissent
+ * les dates, les autres non. Ce n'est pas un contrôle d'accès : la qualité est déclarée sur l'appareil.
+ */
+const QUALITES_PEREMPTIONS = ['Infirmier', 'Médecin', 'Pharmacien'];
+const voitPer = () => Boolean(agent && QUALITES_PEREMPTIONS.includes(agent.qualite));
+
 function badges(b) {
   const l = [];
   if (b.manquants) l.push(`<span class="badge rouge">${pluriel(b.manquants, 'manquant')}</span>`);
+  if (!voitPer()) return l.length ? `<span class="badges">${l.join('')}</span>` : '';
   if (b.perimes) l.push(`<span class="badge rouge">${pluriel(b.perimes, 'périmé')}</span>`);
   if (b.proches) l.push(`<span class="badge orange">${pluriel(b.proches, 'date proche', 'dates proches')}</span>`);
   if (b.sansDate) l.push(`<span class="badge gris">${pluriel(b.sansDate, 'date à saisir', 'dates à saisir')}</span>`);
@@ -141,7 +159,8 @@ function carte(c, ctxC) {
   const b = bilan(arbre, c.id, ctxC);
   const pct = b.total ? Math.round((100 * b.faits) / b.total) : 0;
   const cat = CATEGORIES[c.categorie] && c.categorie !== 'primaire' ? `<span class="cat">${e(CATEGORIES[c.categorie].nom)}</span>` : '';
-  return `<a class="carte ${b.classe}" href="#inv=${c.id}">
+  return `<a class="carte ${b.classe}${c.photo ? ' avec-photo' : ''}" href="#inv=${c.id}">
+    ${c.photo ? `<img class="vignette" data-photo="${e(c.photo)}" alt="">` : ''}
     <span class="carte-titre">${e(c.nom) || '<em>Sans nom</em>'} ${cat}</span>
     <span class="carte-etat">${texteEtat(b)}</span>
     ${b.total ? `<span class="barre"><span style="width:${pct}%"></span></span>` : ''}
@@ -161,7 +180,7 @@ function blocAvis() {
 function route() {
   const h = decodeURIComponent(location.hash.slice(1));
   if (h.startsWith('inv=')) return { ecran: 'inv', id: h.slice(4) };
-  if (['per', 'hist', 'reglages', 'types'].includes(h)) return { ecran: h };
+  if (['per', 'hist', 'reglages', 'types', 'mobiles'].includes(h)) return { ecran: h };
   return { ecran: 'accueil' };
 }
 
@@ -174,8 +193,10 @@ function rendre({ garder = false } = {}) {
   else if (r.ecran === 'hist') html = ecranHistorique();
   else if (r.ecran === 'reglages') html = ecranReglages();
   else if (r.ecran === 'types') html = ecranTypes();
+  else if (r.ecran === 'mobiles') html = ecranMobiles();
   else html = ecranAccueil();
   zone.innerHTML = html;
+  afficherPhotos();
   majEntete();
   if (garder) window.scrollTo(0, y);
 }
@@ -216,21 +237,27 @@ function ecranAccueil() {
   const centre = centreCourant();
   const c = ctx();
   const vecteurs = arbre.vecteurs(centre.id);
-  const alertes = alertesPeremption(arbre, vecteurs, c);
+  const lieux = arbre.lieux(centre.id);
+  const alertes = alertesPeremption(arbre, arbre.racines(centre.id), c);
   const perimes = alertes.filter((x) => x.p.niveau === 'perime').length;
   const centres = Object.values(structure.centres);
+  const nbMobiles = mobilesHauts(centre.id).length;
   return `${blocAvis()}
     ${agent ? '' : blocIdentification()}
     <div class="titre-ecran">
       <h1>Vecteurs</h1>
       ${centres.length > 1 ? `<select data-act="centre" aria-label="Centre">${centres.map((x) => `<option value="${x.id}" ${x.id === centre.id ? 'selected' : ''}>${e(x.nom)}</option>`).join('')}</select>` : ''}
     </div>
-    ${alertes.length ? `<a class="alerte-peremption ${perimes ? 'rouge' : 'orange'}" href="#per">
+    ${alertes.length && voitPer() ? `<a class="alerte-peremption ${perimes ? 'rouge' : 'orange'}" href="#per">
       <strong>Péremptions</strong> : ${[perimes ? pluriel(perimes, 'article périmé', 'articles périmés') : '', alertes.length - perimes ? `${alertes.length - perimes} à moins de ${c.seuil} jours` : ''].filter(Boolean).join(', ')} ›</a>` : ''}
     <div class="grille">${vecteurs.map((v) => carte(v, c)).join('') || '<p class="aide">Aucun vecteur dans ce centre. Appuyez sur « Modifier » pour en ajouter un.</p>'}</div>
     ${gestion ? `<form class="panneau ajout" data-form="ajout-vecteur"><label>Nouveau vecteur <input name="nom" placeholder="ex. VLI Avignon 2" required></label><button class="bouton">Ajouter</button></form>` : ''}
+    ${lieux.length || gestion ? `<h2 class="titre-section">Pharmacie et réserves</h2>
+      <div class="grille">${lieux.map((v) => carte(v, c)).join('') || '<p class="aide">Aucun lieu de stockage. Ajoutez la pharmacie ci-dessous.</p>'}</div>` : ''}
+    ${gestion ? `<form class="panneau ajout" data-form="ajout-lieu"><label>Nouveau lieu (pharmacie, réserve) <input name="nom" placeholder="ex. Pharmacie CS Avignon" required></label><button class="bouton">Ajouter</button></form>` : ''}
     <nav class="liens">
-      <a class="bouton" href="#per">Toutes les péremptions</a>
+      ${voitPer() ? '<a class="bouton" href="#per">Toutes les péremptions</a>' : ''}
+      ${nbMobiles ? `<a class="bouton" href="#mobiles">Contenants mobiles (${nbMobiles})</a>` : ''}
       <a class="bouton" href="#types">Inventaires types</a>
       <a class="bouton" href="#hist">Historique</a>
       <a class="bouton" href="#reglages">Réglages</a>
@@ -274,7 +301,7 @@ function articleDuJour(c, a, b) {
   return {
     id: a.id, nom: a.nom, ok: Boolean(b.coches[a.id]), ...(a.facultatif ? { facultatif: true } : {}),
     ...(att !== null ? { attendu: att, quantite: trouvee(a, b) ?? 0, ...(a.quantiteMin ? { min: true } : {}) } : {}),
-    ...(suiviPeremption(a) ? { peremption: dateCourante(c, a, b) } : {}),
+    ...(suiviPeremption(a) && voitPer() ? { peremption: dateCourante(c, a, b) } : {}),
   };
 }
 const libelleManquant = (a) => (a.ok && a.attendu !== undefined ? `${a.nom} (${texteQuantite(a.quantite, a.attendu, a.min)})` : a.nom);
@@ -286,7 +313,7 @@ function ligneArticle(c, a, b, seuil) {
   const art = articleDuJour(c, a, b);
   const incomplet = coche && articleIncomplet(art);
   let per = '';
-  if (suiviPeremption(a)) {
+  if (suiviPeremption(a) && voitPer()) {
     const d = dateCourante(c, a, b);
     const p = b.invalides[a.id] ? { niveau: 'invalide', texte: 'Date non reconnue' } : etatPeremption(d, seuil);
     per = `<span class="per ${p.niveau}">
@@ -334,6 +361,7 @@ function outilsContenant(c) {
   return `<section class="panneau gestion">
     <h2>Modifier ce contenant</h2>
     <label>Nom <input data-act="c-nom" value="${e(c.nom)}"></label>
+    ${estVecteur ? `<label>Nature <select data-act="c-lieu"><option value="" ${c.lieu ? '' : 'selected'}>Véhicule</option><option value="1" ${c.lieu ? 'selected' : ''}>Pharmacie, réserve, local</option></select></label>` : ''}
     ${estVecteur ? `<label>Centre <select data-act="c-centre">${Object.values(structure.centres).map((x) => `<option value="${x.id}" ${x.id === c.centre ? 'selected' : ''}>${e(x.nom)}</option>`).join('')}</select></label>`
     : c.modele ? '' : `<label>Type <select data-act="c-cat">
       <option value="" ${!c.categorie ? 'selected' : ''}>Poche, compartiment</option>
@@ -350,7 +378,116 @@ function outilsContenant(c) {
       <label>Ranger ici un exemplaire d'un type <select name="type">${typesPossibles(c).map((x) => `<option value="${x.id}">${e(x.nom)}</option>`).join('')}</select></label>
       <label>Nom <input name="nom" placeholder="ex. Sac ISP n°2" required></label><button class="bouton">Ajouter</button></form>` : ''}
     ${blocExemplaireGestion(c)}
+  </section>
+  ${outilsPhoto(c)}`;
+}
+
+// ---------- Photos et gommettes ----------
+
+/** Badge de péremption d'une gommette : le plus grave seulement (comme MySMUR). */
+function badgePer(b) {
+  if (!b) return '';
+  const [classe, texte, titre] = b.perimes ? ['perime', '!', pluriel(b.perimes, 'article périmé', 'articles périmés')]
+    : b.proches ? ['proche', '!', pluriel(b.proches, 'date proche', 'dates proches')]
+      : b.sansDate ? ['sans-date', '?', pluriel(b.sansDate, 'date à saisir', 'dates à saisir')] : [];
+  return classe ? `<span class="gom-per ${classe}" title="${titre}" aria-label="${titre}">${texte}</span>` : '';
+}
+
+function blocPhoto(c, cx) {
+  if (!c.photo) return '';
+  const points = (c.points || []).filter((p) => arbre.contenant(p.cible));
+  return `<figure class="photo${gestion ? ' edition' : ''}" id="photo">
+    <img data-photo="${e(c.photo)}" alt="Photo : ${e(c.nom)}">
+    ${points.map((p) => {
+    const cible = arbre.contenant(p.cible);
+    const b = arbre.dansUnModele(cible.id) ? null : bilan(arbre, cible.id, cx);
+    return `<a class="gommette ${b ? b.classe : 'type'}${gestion && gommetteChoisie === p.cible ? ' choisie' : ''}" href="#inv=${p.cible}" data-gommette="${p.cible}"
+      style="left:${(p.x * 100).toFixed(2)}%;top:${(p.y * 100).toFixed(2)}%" title="${e(cible.nom)}" aria-label="${e(cible.nom)}">${e(p.texte || '')}${voitPer() ? badgePer(b) : ''}</a>`;
+  }).join('')}
+  </figure>
+  ${points.length && !gestion ? '<p class="aide">Touchez une gommette pour ouvrir ce qu\'elle désigne.</p>' : ''}`;
+}
+
+function outilsPhoto(c) {
+  const enfants = arbre.enfants(c.id);
+  if (c.photo && enfants.length && !enfants.some((x) => x.id === gommetteChoisie)) {
+    gommetteChoisie = (enfants.find((x) => !(c.points || []).some((p) => p.cible === x.id)) || enfants[0]).id;
+  }
+  const point = (c.points || []).find((p) => p.cible === gommetteChoisie);
+  return `<section class="panneau gestion">
+    <h2>Photo</h2>
+    <div class="actions">
+      <label class="bouton">${c.photo ? 'Changer la photo' : 'Prendre une photo'}<input type="file" accept="image/*" capture="environment" data-act="photo" hidden></label>
+      ${c.photo ? `<button type="button" class="bouton danger" data-act="photo-suppr">${confirmer === `photo-${c.id}` ? 'Confirmer : retirer la photo' : 'Retirer la photo'}</button>` : ''}
+    </div>
+    ${c.photo && enfants.length ? `<label>Gommette à poser <select data-act="gom-choix">${enfants.map((x) => `<option value="${x.id}" ${x.id === gommetteChoisie ? 'selected' : ''}>${e(x.nom)}${(c.points || []).some((p) => p.cible === x.id) ? ' (posée)' : ''}</option>`).join('')}</select></label>
+      <p class="aide">Touchez la photo à l'endroit du contenant choisi pour poser ou déplacer sa gommette.</p>
+      ${point ? `<div class="ajout"><label>Texte sur la gommette (4 caractères) <input data-act="gom-texte" maxlength="4" value="${e(point.texte || '')}"></label>
+        <button type="button" class="bouton danger" data-act="gom-suppr">Retirer la gommette</button></div>` : ''}`
+    : c.photo ? '<p class="aide">Ajoutez des sous-contenants pour pouvoir poser des gommettes sur la photo.</p>' : ''}
   </section>`;
+}
+
+/** Remplit les images après le rendu (IndexedDB est asynchrone). */
+function afficherPhotos() {
+  zone.querySelectorAll('img[data-photo]').forEach((img) => {
+    const id = img.dataset.photo;
+    const v = Photos.enMemoire(id);
+    if (v) { img.src = v; return; }
+    img.classList.add('attente');
+    Photos.lire(id).then((d) => { if (d) { img.src = d; img.classList.remove('attente'); } else img.classList.add('absente'); });
+  });
+}
+
+async function prendrePhoto(c, fichier) {
+  if (!fichier) return;
+  try {
+    const donnees = await reduire(fichier);
+    const id = `local-${nouvelId()}${nouvelId()}`;
+    await Photos.ecrire(id, donnees);
+    c.photo = id;
+    enregistrer(c);
+    avis = { texte: avecServeur() ? 'Photo enregistrée. Elle sera envoyée avec la prochaine synchronisation.' : 'Photo enregistrée sur cet appareil.', type: 'ok' };
+  } catch (err) { avis = { texte: `Photo impossible : ${err.message}`, type: 'erreur' }; }
+  rendre({ garder: true });
+}
+
+/** Gestion : toucher une gommette la choisit, toucher la photo pose la gommette choisie. */
+function clicPhoto(ev) {
+  if (!gestion) return false;
+  const c = contenantCourant();
+  const fig = ev.target.closest('figure.photo');
+  if (!c || !fig) return false;
+  ev.preventDefault();
+  const g = ev.target.closest('[data-gommette]');
+  if (g) { gommetteChoisie = g.dataset.gommette; rendre({ garder: true }); return true; }
+  if (!gommetteChoisie || !arbre.contenant(gommetteChoisie)) return true;
+  const r = fig.querySelector('img').getBoundingClientRect();
+  const x = (ev.clientX - r.left) / r.width; const y = (ev.clientY - r.top) / r.height;
+  if (x < 0 || x > 1 || y < 0 || y > 1) return true;
+  const ancien = (c.points || []).find((p) => p.cible === gommetteChoisie);
+  c.points = [...(c.points || []).filter((p) => p.cible !== gommetteChoisie), { cible: gommetteChoisie, x, y, ...(ancien && ancien.texte ? { texte: ancien.texte } : {}) }];
+  enregistrer(c);
+  return true;
+}
+
+// ---------- Contenants mobiles ----------
+
+/** Contenants mobiles qui ne sont pas eux-mêmes dans un autre mobile (l'ampoulier rangé dans le sac suit le sac). */
+const mobilesHauts = (centre) => arbre.mobiles(centre).filter((m) => !arbre.chemin(m.id).slice(0, -1).some((x) => x.categorie === 'mobile'));
+
+function ecranMobiles() {
+  const centre = centreCourant();
+  const cx = ctx();
+  const mobiles = mobilesHauts(centre.id);
+  const parRacine = new Map();
+  mobiles.forEach((m) => { const r = arbre.chemin(m.id)[0]; if (!parRacine.has(r.id)) parRacine.set(r.id, { r, liste: [] }); parRacine.get(r.id).liste.push(m); });
+  return `${blocAvis()}<nav class="fil"><a href="#">Accueil</a></nav>
+    <div class="titre-ecran"><h1>Contenants mobiles</h1></div>
+    <p class="aide">Sacs, ampouliers et sacoches de ${e(centre.nom)}, où qu'ils soient rangés. Un contenant mobile se déplace avec « Modifier › Déplacer dans ».</p>
+    ${[...parRacine.values()].map(({ r, liste }) => `<h2 class="titre-section">${e(r.nom)}</h2>
+      <div class="grille">${liste.map((m) => carte(m, cx).replace('<span class="carte-etat">', `<span class="carte-ou">${e(arbre.cheminNoms(m.parent))}</span><span class="carte-etat">`)).join('')}</div>`).join('')
+    || '<p class="aide">Aucun contenant mobile. Dans « Modifier », choisissez le type « Mobile » pour un sac ou un ampoulier.</p>'}`;
 }
 
 // ---------- Inventaires types ----------
@@ -449,7 +586,7 @@ function ecranInventaire(id) {
     liste = `<section class="panneau verification">
       <div class="entete-liste"><h2>À vérifier ici</h2><span class="compteur" id="compteur">${faits}/${articles.length}</span></div>
       ${v ? `<p class="deja">Vérifié ${cx.periodicite === 1 ? 'aujourd\'hui' : `le ${new Date(v.date).toLocaleDateString('fr-FR')}`} à ${heure(v.date)} par ${e(v.agent)}${v.manquants.length ? ` · ${pluriel(v.manquants.length, 'manquant')}` : ''}. Vous pouvez refaire la vérification.</p>` : ''}
-      ${nbPer ? '<p class="aide">Dates : tapez « 0327 » pour 03/2027 (valable jusqu\'à la fin du mois) ou « 150327 » pour le 15/03/2027.</p>' : ''}
+      ${nbPer && voitPer() ? '<p class="aide">Dates : tapez « 0327 » pour 03/2027 (valable jusqu\'à la fin du mois) ou « 150327 » pour le 15/03/2027.</p>' : ''}
       <ul class="liste">${c.articles.map((a) => ligneArticle(c, a, br, cx.seuil)).join('')}</ul>
       <label class="remarque">Remarque <textarea data-act="remarque" rows="2" placeholder="Facultatif">${e(br.remarque)}</textarea></label>
       <button type="button" class="bouton principal large" data-act="valider">${confirmer === `valider-${c.id}` ? 'Valider quand même' : `Valider « ${e(c.nom)} »`}</button>
@@ -463,6 +600,7 @@ function ecranInventaire(id) {
       ${b.remarques.length ? `<details><summary>${pluriel(b.remarques.length, 'remarque')}</summary><ul>${b.remarques.map((r) => `<li>« ${e(r.texte)} » (${e(r.agent)}, <a href="#inv=${r.ou}">${e(arbre.cheminNoms(r.ou))}</a>)</li>`).join('')}</ul></details>` : ''}
     </div>` : ''}
     ${estType ? blocType(c) : blocExemplaire(c)}
+    ${blocPhoto(c, cx)}
     ${gestion ? outilsContenant(c) : ''}
     ${enfants.length ? `<div class="grille">${enfants.map((x) => carte(x, cx)).join('')}</div>` : ''}
     ${liste}
@@ -543,11 +681,11 @@ function changerOrdre(c, sens) {
   rendre({ garder: true });
 }
 
-function ajouterContenant(parent, nom) {
+function ajouterContenant(parent, nom, extra = {}) {
   const id = nouvelId();
   const freres = arbre.enfants(parent);
   const c = { id, parent, nom, ordre: freres.length ? Math.max(...freres.map((x) => x.ordre)) + 1 : 0, articles: [],
-    categorie: parent ? '' : 'primaire', ...(parent ? {} : { centre: prefs.centre }) };
+    categorie: parent ? '' : 'primaire', ...(parent ? {} : { centre: prefs.centre }), ...extra };
   enregistrer(c, false);
   return id;
 }
@@ -567,15 +705,25 @@ function majPeremption(idC, idA, saisie) {
   rendre({ garder: true });
 }
 
+function blocAccesPer() {
+  return `<p class="avis">Les péremptions sont réservées aux ${QUALITES_PEREMPTIONS.map((q) => q.toLowerCase() + 's').join(', ').replace(/, ([^,]*)$/, ' et $1')}. Votre qualité se règle dans <a href="#reglages">Réglages</a>.</p>`;
+}
+
 function ecranPeremptions() {
+  if (!voitPer()) return `${blocAvis()}<nav class="fil"><a href="#">Accueil</a></nav><div class="titre-ecran"><h1>Péremptions</h1></div>${blocAccesPer()}`;
   const centre = centreCourant();
   const c = ctx();
-  const vecteurs = arbre.vecteurs(centre.id);
-  const alertes = alertesPeremption(arbre, vecteurs, c);
+  const racines = { tout: arbre.racines(centre.id), vecteurs: arbre.vecteurs(centre.id), lieux: arbre.lieux(centre.id), mobiles: arbre.mobiles(centre.id) }[filtrePer] || [];
+  const vus = new Set(); // un ampoulier mobile rangé dans un sac mobile ne compte qu'une fois
+  const unique = (x) => { const k = `${x.c.id}/${x.a.id}`; if (vus.has(k)) return false; vus.add(k); return true; };
+  const alertes = alertesPeremption(arbre, racines, c).filter(unique);
   const sansDate = [];
-  vecteurs.forEach((v) => arbre.descendants(v.id).forEach((x) => aCocher(x).filter(suiviPeremption).forEach((a) => {
+  racines.forEach((v) => arbre.descendants(v.id).filter((x) => !arbre.dansUnModele(x.id)).forEach((x) => aCocher(x).filter(suiviPeremption).forEach((a) => {
     if (!datePeremption(etat, x.id, a.id)) sansDate.push({ c: x, a });
   })));
+  vus.clear();
+  const sansDateUniques = sansDate.filter(unique);
+  sansDate.length = 0; sansDate.push(...sansDateUniques);
   // Regroupement par produit, pour préparer une commande à la pharmacie (vue absente de MySMUR).
   const groupes = new Map();
   alertes.forEach((x) => {
@@ -593,6 +741,8 @@ function ecranPeremptions() {
     </li>`;
   return `${blocAvis()}<nav class="fil"><a href="#">Accueil</a></nav>
     <div class="titre-ecran"><h1>Péremptions</h1><button type="button" class="bouton petit" data-act="imprimer">Imprimer</button></div>
+    <div class="filtres" role="group" aria-label="Où chercher">${[['tout', 'Tout'], ['vecteurs', 'Vecteurs'], ['lieux', 'Pharmacie et réserves'], ['mobiles', 'Contenants mobiles']]
+    .map(([v, t]) => `<button type="button" class="filtre" data-act="per-filtre" data-valeur="${v}" aria-pressed="${filtrePer === v}">${t}</button>`).join('')}</div>
     <p class="aide">${e(centre.nom)} · alerte ${c.seuil} jours avant la date · ${pluriel(alertes.length, 'article')} à remplacer, regroupés par produit pour la commande.</p>
     ${groupes.size ? [...groupes.values()].map((g) => `<section class="panneau groupe-per">
       <h2>${e(g.nom)} <span class="aide">${g.quantite ? `${g.quantite} à commander` : ''}</span></h2>
@@ -652,6 +802,7 @@ function ecranReglages() {
 function contenantCourant() { const r = route(); return r.ecran === 'inv' ? arbre.contenant(r.id) : null; }
 
 function surClic(ev) {
+  if (clicPhoto(ev)) return;
   const cible = ev.target.closest('[data-act]');
   if (!cible || cible.tagName === 'INPUT' || cible.tagName === 'SELECT' || cible.tagName === 'TEXTAREA') return;
   const act = cible.dataset.act;
@@ -660,6 +811,7 @@ function surClic(ev) {
   if (act === 'valider' && c) return valider(c);
   if (act === 'imprimer') return window.print();
   if (act === 'exporter') return telecharger();
+  if (act === 'per-filtre') { filtrePer = cible.dataset.valeur; rendre({ garder: true }); return; }
   if (act === 'synchro') { lancerSynchro(); return; }
   if (act === 'demo') {
     if (confirmer !== 'demo') { confirmer = 'demo'; rendre({ garder: true }); return; }
@@ -689,6 +841,11 @@ function surClic(ev) {
     avis = { texte: 'Adaptations locales effacées : le contenant est revenu au type.', type: 'ok' };
     rendre({ garder: true }); return;
   }
+  if (act === 'photo-suppr') {
+    if (confirmer !== `photo-${c.id}`) { confirmer = `photo-${c.id}`; rendre({ garder: true }); return; }
+    confirmer = ''; delete c.photo; c.points = []; enregistrer(c); return;
+  }
+  if (act === 'gom-suppr') { c.points = (c.points || []).filter((p) => p.cible !== gommetteChoisie); enregistrer(c); return; }
   if (act === 'c-monter') return changerOrdre(c, -1);
   if (act === 'c-descendre') return changerOrdre(c, 1);
   if (act === 'c-suppr') {
@@ -734,6 +891,13 @@ function surChangement(ev) {
   }
   const c = contenantCourant();
   if (!c) return;
+  if (act === 'photo') { prendrePhoto(c, t.files[0]); return; }
+  if (act === 'gom-choix') { gommetteChoisie = t.value; rendre({ garder: true }); return; }
+  if (act === 'gom-texte') {
+    const p = (c.points || []).find((x) => x.cible === gommetteChoisie);
+    if (p) { if (t.value.trim()) p.texte = t.value.trim().slice(0, 4); else delete p.texte; enregistrer(c); }
+    return;
+  }
   const idA = t.dataset.art;
   const a = c.articles.find((x) => x.id === idA);
   const br = brouillon(c);
@@ -761,6 +925,7 @@ function surChangement(ev) {
   // Gestion
   if (act === 'c-nom') { c.nom = t.value.trim(); enregistrer(c, false); return; }
   if (act === 'c-cat') { c.categorie = t.value; enregistrer(c, false); return; }
+  if (act === 'c-lieu') { if (t.value) c.lieu = true; else delete c.lieu; enregistrer(c); return; }
   if (act === 'c-centre') { c.centre = t.value; enregistrer(c); return; }
   if (act === 'c-parent' && t.value) {
     if (arbre.creeraitCycle(c.id, t.value)) return;
@@ -786,6 +951,10 @@ function surEnvoi(ev) {
       if (!nom) return;
       agent = { nom, qualite: donnees.qualite || '' }; sauver.agent(agent);
       avis = { texte: `Bonjour ${nom}.`, type: 'ok' }; rendre(); break;
+    case 'ajout-lieu': {
+      if (!nom) return;
+      const id = ajouterContenant('', nom, { lieu: true }); location.hash = `#inv=${id}`; break;
+    }
     case 'ajout-vecteur': {
       if (!nom) return;
       const id = ajouterContenant('', nom); location.hash = `#inv=${id}`; break;
