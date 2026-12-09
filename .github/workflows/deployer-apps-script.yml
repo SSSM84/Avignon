@@ -1,0 +1,55 @@
+# Envoie Code.gs (SSSM84/Backend) + Index.html (construit depuis SSSM84/Avignon) dans le projet Apps Script
+# « WEB APP SSSM », puis met à jour l'application web (même URL /exec).
+# Tourne sur le Raspberry Pi (runner auto-hébergé, étiquette « raspberry ») : aucune minute GitHub consommée.
+# Même workflow dans les deux dépôts : un push sur main de l'un ou de l'autre redéploie l'ensemble.
+# Guide d'installation : deploiement/RASPBERRY-PI.md dans SSSM84/Backend.
+name: Déployer Apps Script
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploiement-apps-script
+  cancel-in-progress: false
+
+jobs:
+  deployer:
+    runs-on: [self-hosted, raspberry]
+    timeout-minutes: 15
+    steps:
+      # Pas d'actions JavaScript (actions/checkout…) : seulement git, présent sur le Pi.
+      - name: Récupérer Backend et Avignon
+        env:
+          JETON_CE_DEPOT: ${{ github.token }}
+          JETON_LECTURE: ${{ secrets.LECTURE_DEPOTS }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          [ -n "$JETON_LECTURE" ] || { echo "::error::Secret LECTURE_DEPOTS manquant (voir deploiement/RASPBERRY-PI.md)"; exit 1; }
+          recuperer() { # dossier dépôt réf jeton
+            rm -rf "$1"; git init -q "$1"
+            git -C "$1" -c http.extraheader="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$4" | base64 -w0)" \
+              fetch -q --depth 1 "https://github.com/$2.git" "$3"
+            git -C "$1" checkout -q FETCH_HEAD
+            echo "$2 : $(git -C "$1" log -1 --format='%h %s')"
+          }
+          recuperer avignon "SSSM84/Avignon" "$SHA" "$JETON_CE_DEPOT"
+          recuperer backend "SSSM84/Backend" main "$JETON_LECTURE"
+
+      - name: clasp push + deploy
+        env:
+          MESSAGE: ${{ github.event.head_commit.message || 'Lancement manuel' }}
+          SHA: ${{ github.sha }}
+          ID_DEPLOIEMENT: ${{ vars.ID_DEPLOIEMENT }}
+        run: |
+          backend/deploiement/deployer.sh avignon "Avignon ${SHA:0:7} : ${MESSAGE%%$'\n'*}"
+
+      - name: Nettoyer
+        if: always()
+        run: rm -rf backend avignon
