@@ -1248,7 +1248,7 @@ function lancerSynchro() {
       Object.entries(traductions).forEach(([l, d]) => { texte = texte.split(`"${l}"`).join(JSON.stringify(d)); });
       structure = normaliserStructure(JSON.parse(texte)); sauver.structure(structure); reconstruire();
     }
-    if (refuses && refuses.length) avis = { texte: `Refusé par le serveur : ${refuses.map((x) => x.erreur).join(' ; ')}`, type: 'erreur' };
+    if (refuses && refuses.length) avis = { texte: `Refusé par le serveur : ${[...new Set(refuses.map((x) => x.erreur))].join(' ; ')}`, type: 'erreur' };
     if (!donnees) { majEntete(); return; }
     const s = normaliserStructure(donnees.structure);
     const e2 = { verifs: donnees.etat.verifs || {}, peremptions: donnees.etat.peremptions || {}, historique: donnees.etat.historique || [] };
@@ -1292,9 +1292,17 @@ function texteEtat(b) {
   return 'À vérifier';
 }
 
+/**
+ * Accès aux péremptions, par qualité (choix de Louis) : infirmiers, médecins et pharmaciens voient et saisissent
+ * les dates, les autres non. Ce n'est pas un contrôle d'accès : la qualité est déclarée sur l'appareil.
+ */
+const QUALITES_PEREMPTIONS = ['Infirmier', 'Médecin', 'Pharmacien'];
+const voitPer = () => Boolean(agent && QUALITES_PEREMPTIONS.includes(agent.qualite));
+
 function badges(b) {
   const l = [];
   if (b.manquants) l.push(`<span class="badge rouge">${pluriel(b.manquants, 'manquant')}</span>`);
+  if (!voitPer()) return l.length ? `<span class="badges">${l.join('')}</span>` : '';
   if (b.perimes) l.push(`<span class="badge rouge">${pluriel(b.perimes, 'périmé')}</span>`);
   if (b.proches) l.push(`<span class="badge orange">${pluriel(b.proches, 'date proche', 'dates proches')}</span>`);
   if (b.sansDate) l.push(`<span class="badge gris">${pluriel(b.sansDate, 'date à saisir', 'dates à saisir')}</span>`);
@@ -1406,7 +1414,7 @@ function ecranAccueil() {
       <h1>Vecteurs</h1>
       ${centres.length > 1 ? `<select data-act="centre" aria-label="Centre">${centres.map((x) => `<option value="${x.id}" ${x.id === centre.id ? 'selected' : ''}>${e(x.nom)}</option>`).join('')}</select>` : ''}
     </div>
-    ${alertes.length ? `<a class="alerte-peremption ${perimes ? 'rouge' : 'orange'}" href="#per">
+    ${alertes.length && voitPer() ? `<a class="alerte-peremption ${perimes ? 'rouge' : 'orange'}" href="#per">
       <strong>Péremptions</strong> : ${[perimes ? pluriel(perimes, 'article périmé', 'articles périmés') : '', alertes.length - perimes ? `${alertes.length - perimes} à moins de ${c.seuil} jours` : ''].filter(Boolean).join(', ')} ›</a>` : ''}
     <div class="grille">${vecteurs.map((v) => carte(v, c)).join('') || '<p class="aide">Aucun vecteur dans ce centre. Appuyez sur « Modifier » pour en ajouter un.</p>'}</div>
     ${gestion ? `<form class="panneau ajout" data-form="ajout-vecteur"><label>Nouveau vecteur <input name="nom" placeholder="ex. VLI Avignon 2" required></label><button class="bouton">Ajouter</button></form>` : ''}
@@ -1414,7 +1422,7 @@ function ecranAccueil() {
       <div class="grille">${lieux.map((v) => carte(v, c)).join('') || '<p class="aide">Aucun lieu de stockage. Ajoutez la pharmacie ci-dessous.</p>'}</div>` : ''}
     ${gestion ? `<form class="panneau ajout" data-form="ajout-lieu"><label>Nouveau lieu (pharmacie, réserve) <input name="nom" placeholder="ex. Pharmacie CS Avignon" required></label><button class="bouton">Ajouter</button></form>` : ''}
     <nav class="liens">
-      <a class="bouton" href="#per">Toutes les péremptions</a>
+      ${voitPer() ? '<a class="bouton" href="#per">Toutes les péremptions</a>' : ''}
       ${nbMobiles ? `<a class="bouton" href="#mobiles">Contenants mobiles (${nbMobiles})</a>` : ''}
       <a class="bouton" href="#types">Inventaires types</a>
       <a class="bouton" href="#hist">Historique</a>
@@ -1459,7 +1467,7 @@ function articleDuJour(c, a, b) {
   return {
     id: a.id, nom: a.nom, ok: Boolean(b.coches[a.id]), ...(a.facultatif ? { facultatif: true } : {}),
     ...(att !== null ? { attendu: att, quantite: trouvee(a, b) ?? 0, ...(a.quantiteMin ? { min: true } : {}) } : {}),
-    ...(suiviPeremption(a) ? { peremption: dateCourante(c, a, b) } : {}),
+    ...(suiviPeremption(a) && voitPer() ? { peremption: dateCourante(c, a, b) } : {}),
   };
 }
 const libelleManquant = (a) => (a.ok && a.attendu !== undefined ? `${a.nom} (${texteQuantite(a.quantite, a.attendu, a.min)})` : a.nom);
@@ -1471,7 +1479,7 @@ function ligneArticle(c, a, b, seuil) {
   const art = articleDuJour(c, a, b);
   const incomplet = coche && articleIncomplet(art);
   let per = '';
-  if (suiviPeremption(a)) {
+  if (suiviPeremption(a) && voitPer()) {
     const d = dateCourante(c, a, b);
     const p = b.invalides[a.id] ? { niveau: 'invalide', texte: 'Date non reconnue' } : etatPeremption(d, seuil);
     per = `<span class="per ${p.niveau}">
@@ -1560,7 +1568,7 @@ function blocPhoto(c, cx) {
     const cible = arbre.contenant(p.cible);
     const b = arbre.dansUnModele(cible.id) ? null : bilan(arbre, cible.id, cx);
     return `<a class="gommette ${b ? b.classe : 'type'}${gestion && gommetteChoisie === p.cible ? ' choisie' : ''}" href="#inv=${p.cible}" data-gommette="${p.cible}"
-      style="left:${(p.x * 100).toFixed(2)}%;top:${(p.y * 100).toFixed(2)}%" title="${e(cible.nom)}" aria-label="${e(cible.nom)}">${e(p.texte || '')}${badgePer(b)}</a>`;
+      style="left:${(p.x * 100).toFixed(2)}%;top:${(p.y * 100).toFixed(2)}%" title="${e(cible.nom)}" aria-label="${e(cible.nom)}">${e(p.texte || '')}${voitPer() ? badgePer(b) : ''}</a>`;
   }).join('')}
   </figure>
   ${points.length && !gestion ? '<p class="aide">Touchez une gommette pour ouvrir ce qu\'elle désigne.</p>' : ''}`;
@@ -1744,7 +1752,7 @@ function ecranInventaire(id) {
     liste = `<section class="panneau verification">
       <div class="entete-liste"><h2>À vérifier ici</h2><span class="compteur" id="compteur">${faits}/${articles.length}</span></div>
       ${v ? `<p class="deja">Vérifié ${cx.periodicite === 1 ? 'aujourd\'hui' : `le ${new Date(v.date).toLocaleDateString('fr-FR')}`} à ${heure(v.date)} par ${e(v.agent)}${v.manquants.length ? ` · ${pluriel(v.manquants.length, 'manquant')}` : ''}. Vous pouvez refaire la vérification.</p>` : ''}
-      ${nbPer ? '<p class="aide">Dates : tapez « 0327 » pour 03/2027 (valable jusqu\'à la fin du mois) ou « 150327 » pour le 15/03/2027.</p>' : ''}
+      ${nbPer && voitPer() ? '<p class="aide">Dates : tapez « 0327 » pour 03/2027 (valable jusqu\'à la fin du mois) ou « 150327 » pour le 15/03/2027.</p>' : ''}
       <ul class="liste">${c.articles.map((a) => ligneArticle(c, a, br, cx.seuil)).join('')}</ul>
       <label class="remarque">Remarque <textarea data-act="remarque" rows="2" placeholder="Facultatif">${e(br.remarque)}</textarea></label>
       <button type="button" class="bouton principal large" data-act="valider">${confirmer === `valider-${c.id}` ? 'Valider quand même' : `Valider « ${e(c.nom)} »`}</button>
@@ -1863,7 +1871,12 @@ function majPeremption(idC, idA, saisie) {
   rendre({ garder: true });
 }
 
+function blocAccesPer() {
+  return `<p class="avis">Les péremptions sont réservées aux ${QUALITES_PEREMPTIONS.map((q) => q.toLowerCase() + 's').join(', ').replace(/, ([^,]*)$/, ' et $1')}. Votre qualité se règle dans <a href="#reglages">Réglages</a>.</p>`;
+}
+
 function ecranPeremptions() {
+  if (!voitPer()) return `${blocAvis()}<nav class="fil"><a href="#">Accueil</a></nav><div class="titre-ecran"><h1>Péremptions</h1></div>${blocAccesPer()}`;
   const centre = centreCourant();
   const c = ctx();
   const racines = { tout: arbre.racines(centre.id), vecteurs: arbre.vecteurs(centre.id), lieux: arbre.lieux(centre.id), mobiles: arbre.mobiles(centre.id) }[filtrePer] || [];

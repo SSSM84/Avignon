@@ -37,6 +37,8 @@ Au premier lancement, des **données de démonstration fictives** sont chargées
 
 **Pharmacie et réserves** : une racine de l'arbre marquée « lieu » (Nature : Pharmacie, réserve, local) apparaît à part sur l'accueil. L'écran Péremptions se filtre par vecteurs, pharmacie et réserves, ou contenants mobiles ; l'écran « Contenants mobiles » liste les sacs et ampouliers où qu'ils soient.
 
+**Accès aux péremptions** (différence avec MySMUR) : seuls les infirmiers, médecins et pharmaciens voient et saisissent les dates (qualité choisie à l'identification). Les autres font l'inventaire sans dates ni alertes. C'est un choix d'affichage, pas un contrôle d'accès : la qualité est déclarée sur l'appareil et le serveur envoie les dates à tous.
+
 **Pas dans cette appli** : le suivi des numéros biomédicaux.
 
 **Laissé de côté pour cette version** : QR / NFC, base des articles (catalogue), rôles et authentification, serveur.
@@ -47,5 +49,5 @@ Au premier lancement, des **données de démonstration fictives** sont chargées
 
 1. Une vérification vaut pour la journée (comme MySMUR) ; réglable par centre (ex. 7 jours pour un inventaire hebdomadaire).
 2. Pas de serveur pour l'instant : tout reste sur l'appareil, les saisies attendent dans une file prête à être envoyée.
-3. Tout le monde peut modifier la structure (bouton « Modifier »), sans rôle.
+3. Tout le monde peut modifier la structure (bouton « Modifier ») ; seules les péremptions dépendent de la qualité.
 4. Une seule date par article et par contenant (la plus proche), comme MySMUR.
