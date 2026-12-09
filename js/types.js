@@ -67,10 +67,22 @@ export function racineExemplaire(t, id) {
 export const sigArticle = (a) => (a.separateur ? { separateur: true, nom: a.nom }
   : { nom: a.nom, quantite: String(a.quantite || ''), peremption: a.peremption === true, quantiteMin: a.quantiteMin === true || undefined, facultatif: a.facultatif === true || undefined, commentaire: a.commentaire || undefined });
 
+/** Gommette réduite à ce qui se répercute. */
+const sigPoint = (p) => ({ cible: p.cible, x: p.x, y: p.y, ...(p.texte ? { texte: p.texte } : {}) });
+
+/** Gommettes du type traduites vers les sous-contenants de l'exemplaire (celles dont la cible manque sont retirées). */
+function traduirePoints(t, points, e) {
+  return (points || []).map((p) => {
+    const f = enfantsDe(t, e.id).find((x) => x.source === p.cible);
+    return f ? { ...p, cible: f.id } : null;
+  }).filter(Boolean);
+}
+
 /** Instantané d'un contenant du type : ce que ses exemplaires doivent reproduire. */
 export function instantane(t, m) {
   return {
     nom: m.nom, ordre: m.ordre, categorie: m.categorie, scellable: m.scellable === true,
+    photo: m.photo || '', points: (m.points || []).map(sigPoint),
     articles: m.articles.map((a) => ({ id: a.id, ...sigArticle(a) })),
     enfants: enfantsDe(t, m.id).map((x) => x.id),
   };
@@ -80,13 +92,15 @@ export function instantane(t, m) {
 export function vueExemplaire(t, e) {
   return {
     nom: e.nom, ordre: e.ordre, categorie: e.categorie, scellable: e.scellable === true,
+    photo: e.photo || '',
+    points: (e.points || []).map((p) => sigPoint({ ...p, cible: (vivant(t, p.cible) || {}).source || p.cible })),
     articles: e.articles.map((a) => ({ id: a.id, ...sigArticle(a) })),
     // Un exemplaire d'un autre type rangé ici à la main n'est pas une copie d'un enfant du type.
     enfants: enfantsDe(t, e.id).filter((x) => !(vivant(t, x.source) || {}).modele).map((x) => x.source).filter(Boolean),
   };
 }
 
-export const LIBELLES = { nom: 'nom', ordre: 'place', categorie: 'type de contenant', scellable: 'scellé', articles: 'liste d\'articles', enfants: 'sous-contenants' };
+export const LIBELLES = { nom: 'nom', ordre: 'place', categorie: 'type de contenant', scellable: 'scellé', photo: 'photo', points: 'gommettes', articles: 'liste d\'articles', enfants: 'sous-contenants' };
 
 /** Champs adaptés localement (différents de l'état du type à la dernière répercussion). */
 export function personnalisations(t, e) {
@@ -94,7 +108,8 @@ export function personnalisations(t, e) {
   const v = vueExemplaire(t, e);
   const racine = !vivant(t, e.parent) || !vivant(t, e.parent).source;
   return Object.keys(LIBELLES).filter((k) => !(racine && (k === 'nom' || k === 'ordre')))
-    .filter((k) => !egal(v[k], e.base[k]));
+    // Base d'avant la v0.4 : pas de photo ni de gommettes gardées, l'exemplaire n'en avait pas non plus.
+    .filter((k) => !egal(v[k], e.base[k] !== undefined ? e.base[k] : ({ photo: '', points: [] })[k]));
 }
 export const toutPersonnalise = (t, e) => personnalisations(t, e).length > 0 || enfantsDe(t, e.id).some((f) => toutPersonnalise(t, f));
 
@@ -112,6 +127,7 @@ export function copierDepuisModele(t, m, parent, ordre) {
   delete c.modele;
   t[c.id] = c;
   enfantsDe(t, m.id).forEach((f) => copierDepuisModele(t, f, c.id, f.ordre));
+  c.points = traduirePoints(t, m.points, c);
   return c;
 }
 
@@ -160,12 +176,13 @@ export function repercuter(t, e, m, forcer = false, racine = false) {
   const v = vueExemplaire(t, e);
   const nm = instantane(t, m);
   const avant = canonique(e);
-  ['nom', 'ordre', 'categorie', 'scellable'].forEach((k) => {
+  ['nom', 'ordre', 'categorie', 'scellable', 'photo'].forEach((k) => {
     if (racine && (k === 'nom' || k === 'ordre')) return;
-    if (forcer || egal(v[k], base[k])) e[k] = copie(m[k]);
+    if (forcer || egal(v[k], base[k] === undefined && k === 'photo' ? '' : base[k])) e[k] = copie(m[k]);
     else if (!egal(v[k], nm[k])) r.conserves += 1;
   });
   if (!e.scellable) delete e.scellable;
+  if (!e.photo) delete e.photo;
   enfantsDe(t, m.id).forEach((mf) => {
     const ef = enfantsDe(t, e.id).find((x) => x.source === mf.id);
     if (ef) {
@@ -181,6 +198,12 @@ export function repercuter(t, e, m, forcer = false, racine = false) {
     else if (base.enfants.includes(ef.source)) r.conserves += 1; // retiré du type mais adapté ici : conservé
   });
   if (forcer) enfantsDe(t, e.id).filter((x) => !x.source).forEach((x) => { supprimerAvecContenu(t, x); });
+  // Gommettes : l'ensemble suit le type tant que l'exemplaire ne les a pas déplacées (après les sous-contenants, créés plus haut).
+  const pointsBase = base.points || [];
+  const pointsIci = vueExemplaire(t, e).points;
+  if (forcer || egal(pointsIci, pointsBase)) e.points = traduirePoints(t, m.points, e);
+  else if (!egal(pointsIci, nm.points)) r.conserves += 1;
+  else e.points = e.points.filter((p) => vivant(t, p.cible));
   const [articles, conserves] = fusionnerArticles(e, base.articles, m, forcer);
   e.articles = articles;
   r.conserves += conserves;

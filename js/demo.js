@@ -98,6 +98,24 @@ export function donneesDemo(aujourdhui = new Date()) {
     ['Midazolam 5 mg/1 mL', 2, { per: '' }], ['Amiodarone 150 mg/3 mL', 4, { per: plusMois(19) }],
   ], { scellable: true });
 
+  // ---- CS Avignon : pharmacie (lieu de stockage, pas un véhicule) ----
+  const pharma = noeud('', 'Pharmacie CS Avignon', 'primaire', [], { centre: 'avignon', lieu: true });
+  const armoire = noeud(pharma, 'Armoire A', 'immobile', [
+    'Étagère 1 : perfusion',
+    ['NaCl 0,9 % 250 mL (carton)', 4, { min: true, per: plusMois(10) }],
+    ['Cathéter 20G (boîte de 50)', 2, { min: true, per: plusJours(20) }],
+    ['Tubulure de perfusion (sachet de 10)', 3, { min: true, per: plusMois(24) }],
+    'Étagère 2 : pansements',
+    ['Pansement hémostatique', 6, { min: true, per: plusMois(30) }],
+    ['Compresses stériles (boîte)', 5, { min: true, per: plusJours(-2) }],
+  ]);
+  noeud(armoire, 'Tiroir médicaments', 'immobile', [
+    ['Adrénaline 1 mg/1 mL (boîte de 10)', 3, { min: true, per: plusMois(8) }],
+    ['Glucose 30 % 10 mL (boîte)', 2, { min: true, per: plusMois(14) }],
+    ['Paracétamol 1 g injectable (boîte)', 2, { min: true, per: '' }],
+  ]);
+  noeud(pharma, 'Sacs de rechange', 'immobile', []);
+
   // ---- CS Carpentras : un VLI avec le même sac type, adapté localement ----
   const vliC = noeud('', 'VLI Carpentras', 'primaire', [], { centre: 'carpentras' });
   const coffreC = noeud(vliC, 'Coffre', 'immobile', [['Défibrillateur semi-automatique', 1], ['Couverture de survie', 2, { min: true }]]);

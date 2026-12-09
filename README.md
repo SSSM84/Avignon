@@ -1,4 +1,4 @@
-# Check-list SDS84 — version 0.2.0
+# Check-list SDS84 — version 0.4.0
 
 PWA d'inventaire des vecteurs de la sous-direction santé du SDIS 84 (infirmiers, médecins, sapeurs-pompiers).
 Reprend deux briques de MySMUR : l'**arbre récursif de contenants** et la **gestion des péremptions**.
@@ -23,6 +23,8 @@ Au premier lancement, des **données de démonstration fictives** sont chargées
 | `js/stockage.js` | `localStorage`, file d'attente des saisies (`idSaisie`, `dateSaisie`), export / import JSON | principe de la file hors ligne |
 | `js/app.js` | interface : accueil, `#inv=<id>`, liste à cocher, gestion, péremptions, historique, réglages | `valider`, `brouillon`, navigation par l'URL |
 | `js/types.js` | inventaires types (tronc commun) et exemplaires : copie, répercussion à trois voies, adaptations locales conservées, « Revenir au type », types imbriqués | `instantane`, `personnalisations`, `copierDepuisModele`, `fusionnerArticles`, `repercuter`, `repercuterEnChaine` |
+| `js/photos.js` | photos des contenants : réduction (1280 px, JPEG), IndexedDB, identifiant `local-…` jusqu'à l'envoi sur Drive | `Photos`, `prechargerPhotos` |
+| `js/synchro.js` | envoi des photos, puis de la file d'attente, puis relecture du serveur Apps Script | `pousser`, `tirer` |
 | `js/demo.js` | données fictives (sac ISP type, deux exemplaires dont un adapté à Carpentras) | — |
 | `sw.js`, `manifest.webmanifest` | hors ligne et installation | même règle de cache |
 | `tests/` | matrice de dates de l'annexe A, arbre à 4 niveaux, avancement, remontée, manquants, alertes | checklist de non-régression du document |
@@ -31,7 +33,15 @@ Au premier lancement, des **données de démonstration fictives** sont chargées
 
 **Inventaires types** : un type (ex. « Sac ISP (type) ») est commun à tous les centres. Chaque sac réel en est un exemplaire. Quand on modifie le type puis « Répercuter », ce qui n'a pas été touché dans un exemplaire suit le type ; ce qui a été adapté localement (quantité, article en plus, poche retirée ou renommée) est conservé. Pas de question posée en cas de conflit : l'adaptation locale gagne toujours. « Revenir au type » efface les adaptations d'un contenant.
 
-**Laissé de côté pour cette version** : photos et gommettes, QR / NFC, base des articles (catalogue), rôles et authentification, serveur.
+**Photos et gommettes** : chaque contenant peut avoir une photo. En mode « Modifier », on choisit un sous-contenant puis on touche la photo pour y poser sa gommette. La couleur de la gommette suit l'avancement, et un badge signale une péremption dépassée, proche ou à saisir. Une photo de type se répercute sur ses exemplaires comme le reste.
+
+**Pharmacie et réserves** : une racine de l'arbre marquée « lieu » (Nature : Pharmacie, réserve, local) apparaît à part sur l'accueil. L'écran Péremptions se filtre par vecteurs, pharmacie et réserves, ou contenants mobiles ; l'écran « Contenants mobiles » liste les sacs et ampouliers où qu'ils soient.
+
+**Accès aux péremptions** (différence avec MySMUR) : seuls les infirmiers, médecins et pharmaciens voient et saisissent les dates (qualité choisie à l'identification). Les autres font l'inventaire sans dates ni alertes. C'est un choix d'affichage, pas un contrôle d'accès : la qualité est déclarée sur l'appareil et le serveur envoie les dates à tous.
+
+**Pas dans cette appli** : le suivi des numéros biomédicaux.
+
+**Laissé de côté pour cette version** : QR / NFC, base des articles (catalogue), rôles et authentification, serveur.
 
 **Ajouté par rapport à MySMUR** : index de l'arbre, contrôle des cycles au déplacement, validation calendaire des dates, vue transversale des péremptions regroupée par produit (commande pharmacie) avec remplacement direct, réglages par centre, durée de validité d'une vérification réglable.
 
@@ -39,5 +49,5 @@ Au premier lancement, des **données de démonstration fictives** sont chargées
 
 1. Une vérification vaut pour la journée (comme MySMUR) ; réglable par centre (ex. 7 jours pour un inventaire hebdomadaire).
 2. Pas de serveur pour l'instant : tout reste sur l'appareil, les saisies attendent dans une file prête à être envoyée.
-3. Tout le monde peut modifier la structure (bouton « Modifier »), sans rôle.
+3. Tout le monde peut modifier la structure (bouton « Modifier ») ; seules les péremptions dépendent de la qualité.
 4. Une seule date par article et par contenant (la plus proche), comme MySMUR.
