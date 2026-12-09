@@ -1,0 +1,1806 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>Check-list SDS84</title>
+  <meta name="description" content="Inventaires des vecteurs de la sous-direction santé du SDIS 84">
+  <meta name="theme-color" content="#b71c1c">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20512%20512%22%3E%0A%20%20%3Crect%20width%3D%22512%22%20height%3D%22512%22%20rx%3D%2296%22%20fill%3D%22%23b71c1c%22%2F%3E%0A%20%20%3Crect%20x%3D%22136%22%20y%3D%2296%22%20width%3D%22240%22%20height%3D%22320%22%20rx%3D%2228%22%20fill%3D%22%23fff%22%2F%3E%0A%20%20%3Crect%20x%3D%22196%22%20y%3D%2272%22%20width%3D%22120%22%20height%3D%2256%22%20rx%3D%2216%22%20fill%3D%22%23fff%22%20stroke%3D%22%23b71c1c%22%20stroke-width%3D%2214%22%2F%3E%0A%20%20%3Cpath%20d%3D%22M176%20196l26%2026%2046-52M176%20276l26%2026%2046-52%22%20fill%3D%22none%22%20stroke%3D%22%232e7d32%22%20stroke-width%3D%2222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%0A%20%20%3Cpath%20d%3D%22M276%20196h64M276%20276h64M190%20356h150%22%20stroke%3D%22%239e9e9e%22%20stroke-width%3D%2220%22%20stroke-linecap%3D%22round%22%2F%3E%0A%3C%2Fsvg%3E" type="image/svg+xml">
+  <style>
+/* Check-list SDS84 : lisible en plein soleil comme dans un coffre sombre, gros éléments tactiles. */
+:root {
+  --fond: #f4f4f5; --surface: #fff; --texte: #1c1c1e; --doux: #5f6368; --bord: #d9d9de;
+  --rouge: #b71c1c; --rouge-clair: #fdecea; --orange: #c25e00; --orange-clair: #fff3e0;
+  --vert: #2e7d32; --vert-clair: #e8f5e9; --bleu: #1d4ed8; --gris-clair: #eceff1;
+  --rayon: 12px;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fond: #121214; --surface: #1d1d20; --texte: #ececf0; --doux: #a1a1aa; --bord: #34343a;
+    --rouge: #ef5350; --rouge-clair: #3a1d1d; --orange: #ffa726; --orange-clair: #3a2a14;
+    --vert: #66bb6a; --vert-clair: #1b2e1c; --bleu: #8ab4f8; --gris-clair: #2a2a2e;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--fond); color: var(--texte);
+  font: 17px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  min-height: 100vh; display: flex; flex-direction: column;
+}
+a { color: var(--bleu); }
+h1 { font-size: 1.5rem; margin: 0; line-height: 1.2; }
+h2 { font-size: 1.1rem; margin: 0 0 .6rem; }
+.entete {
+  position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: calc(8px + env(safe-area-inset-top)) 16px 8px; background: #b71c1c; color: #fff;
+}
+.marque { display: flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; }
+.marque img { border-radius: 8px; background: #fff; }
+.marque span { display: flex; flex-direction: column; line-height: 1.15; }
+.marque small { opacity: .85; font-size: .8rem; }
+.bouton-entete { background: transparent; color: #fff; border: 2px solid rgba(255,255,255,.8); border-radius: 999px; padding: 6px 14px; font: inherit; font-size: .9rem; cursor: pointer; }
+.bouton-entete[aria-pressed="true"] { background: #fff; color: #b71c1c; }
+main { flex: 1; width: 100%; max-width: 860px; margin: 0 auto; padding: 16px; outline: none; }
+.pied { text-align: center; color: var(--doux); font-size: .8rem; padding: 8px 16px calc(12px + env(safe-area-inset-bottom)); }
+
+.titre-ecran { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 4px 0 14px; flex-wrap: wrap; }
+.titre-ecran select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--bord); background: var(--surface); color: var(--texte); }
+.fil { font-size: .9rem; color: var(--doux); margin-bottom: 6px; overflow-wrap: anywhere; }
+.aide { color: var(--doux); font-size: .9rem; margin: .3rem 0 .6rem; }
+.cat { font-size: .75rem; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--doux); border: 1px solid var(--bord); border-radius: 999px; padding: 1px 8px; white-space: nowrap; }
+
+.panneau { background: var(--surface); border: 1px solid var(--bord); border-radius: var(--rayon); padding: 14px; margin: 14px 0; }
+.panneau label { display: block; margin: 8px 0; font-weight: 500; }
+.panneau label > input:not([type=checkbox]):not([type=file]), .panneau label > select, .panneau label > textarea {
+  display: block; width: 100%; margin-top: 4px; font: inherit; padding: 10px 12px; border-radius: 10px;
+  border: 1px solid var(--bord); background: var(--surface); color: var(--texte);
+}
+.panneau input.court { max-width: 120px; }
+.identification { border-color: var(--bleu); border-width: 2px; }
+
+.bouton {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 8px 16px;
+  font: inherit; font-weight: 600; border-radius: 10px; border: 1px solid var(--bord); background: var(--surface);
+  color: var(--texte); text-decoration: none; cursor: pointer;
+}
+.bouton:disabled { opacity: .45; cursor: default; }
+.bouton.principal { background: var(--rouge); border-color: var(--rouge); color: #fff; }
+.bouton.danger { color: var(--rouge); border-color: var(--rouge); }
+.bouton.large { width: 100%; min-height: 54px; font-size: 1.05rem; margin-top: 10px; }
+.bouton.petit { min-height: 36px; padding: 4px 12px; font-size: .9rem; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.liens { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.ajout { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; margin-top: 12px; }
+.ajout label { flex: 1 1 220px; margin: 0; }
+
+.avis { padding: 10px 14px; border-radius: 10px; margin: 0 0 12px; font-weight: 500; background: var(--gris-clair); }
+.avis.ok { background: var(--vert-clair); color: var(--vert); }
+.avis.attention { background: var(--orange-clair); color: var(--orange); }
+.avis.erreur { background: var(--rouge-clair); color: var(--rouge); }
+
+/* Cartes des vecteurs et sous-contenants */
+.grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+.carte {
+  display: flex; flex-direction: column; gap: 6px; padding: 14px; border-radius: var(--rayon); text-decoration: none; color: var(--texte);
+  background: var(--surface); border: 1px solid var(--bord); border-left: 6px solid var(--bord); min-height: 88px;
+}
+.carte:active { transform: scale(.99); }
+.carte-titre { font-weight: 700; font-size: 1.05rem; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.carte-etat { color: var(--doux); font-size: .9rem; }
+.carte.afaire { border-left-color: var(--bleu); }
+.carte.encours { border-left-color: var(--orange); }
+.carte.fait { border-left-color: var(--vert); }
+.carte.fait .carte-etat { color: var(--vert); font-weight: 600; }
+.carte.anomalie { border-left-color: var(--rouge); }
+.carte.fait.anomalie .carte-etat { color: var(--rouge); }
+.barre { display: block; height: 6px; border-radius: 3px; background: var(--gris-clair); overflow: hidden; }
+.barre > span { display: block; height: 100%; background: var(--vert); }
+.badges { display: flex; flex-wrap: wrap; gap: 4px; }
+.badge { font-size: .75rem; font-weight: 600; padding: 2px 8px; border-radius: 999px; }
+.badge.rouge { background: var(--rouge-clair); color: var(--rouge); }
+.badge.orange { background: var(--orange-clair); color: var(--orange); }
+.badge.gris { background: var(--gris-clair); color: var(--doux); }
+
+.resume { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: var(--rayon); background: var(--surface); border: 1px solid var(--bord); margin-bottom: 14px; }
+.resume > span:first-child { font-weight: 600; }
+.resume.fait > span:first-child { color: var(--vert); }
+.resume.anomalie > span:first-child { color: var(--rouge); }
+.resume details { font-size: .9rem; }
+.resume ul { margin: 6px 0 0; padding-left: 20px; }
+
+.alerte-peremption { display: block; padding: 12px 14px; border-radius: var(--rayon); margin-bottom: 14px; text-decoration: none; font-weight: 500; }
+.alerte-peremption.rouge { background: var(--rouge-clair); color: var(--rouge); }
+.alerte-peremption.orange { background: var(--orange-clair); color: var(--orange); }
+
+/* Liste à cocher */
+.entete-liste { display: flex; justify-content: space-between; align-items: baseline; }
+.compteur { font-weight: 700; color: var(--doux); }
+.deja { background: var(--vert-clair); color: var(--vert); padding: 8px 12px; border-radius: 10px; font-size: .9rem; }
+.liste { list-style: none; margin: 0; padding: 0; }
+.liste .sep { font-weight: 700; font-size: .85rem; text-transform: uppercase; letter-spacing: .04em; color: var(--doux); padding: 14px 4px 4px; border-bottom: 1px solid var(--bord); }
+.art { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 4px; border-bottom: 1px solid var(--bord); }
+.art .case { flex: 1 1 220px; display: flex; align-items: center; gap: 12px; margin: 0; min-height: 44px; cursor: pointer; font-weight: 400; }
+.art input[type=checkbox] { width: 26px; height: 26px; flex: none; accent-color: var(--vert); }
+.art.coche .nom { color: var(--vert); }
+.art.ecart .nom { color: var(--orange); }
+.attendu { color: var(--doux); font-size: .9rem; white-space: nowrap; }
+.fac { font-size: .75rem; color: var(--doux); border: 1px dashed var(--bord); border-radius: 6px; padding: 0 5px; }
+.saisies { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-left: auto; }
+.champ-qte, .champ-date { font: inherit; padding: 8px; border-radius: 8px; border: 1px solid var(--bord); background: var(--surface); color: var(--texte); }
+.champ-qte { width: 70px; text-align: center; }
+.champ-date { width: 108px; text-align: center; }
+.per { display: inline-flex; align-items: center; gap: 6px; }
+.per-txt { font-size: .8rem; font-weight: 600; min-width: 0; }
+.per.perime .champ-date, .per.invalide .champ-date { border: 2px solid var(--rouge); }
+.per.perime .per-txt, .per.invalide .per-txt { color: var(--rouge); }
+.per.proche .champ-date { border: 2px solid var(--orange); }
+.per.proche .per-txt { color: var(--orange); }
+.per.sans-date .per-txt { color: var(--doux); }
+.commentaire { flex-basis: 100%; font-size: .85rem; color: var(--doux); padding-left: 38px; }
+.remarque { margin-top: 12px !important; }
+
+/* Gestion */
+.mode-gestion main { background: repeating-linear-gradient(-45deg, transparent 0 18px, rgba(29,78,216,.03) 18px 36px); }
+.gestion { border: 2px dashed var(--bleu); }
+.edition { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--bord); }
+.edition input:not([type=checkbox]) { font: inherit; padding: 8px; border-radius: 8px; border: 1px solid var(--bord); background: var(--surface); color: var(--texte); }
+.edition .ed-nom, .sep-edition input { flex: 1 1 200px; }
+.sep-edition input { font-weight: 700 !important; }
+.edition .ed-qte { width: 70px; }
+.edition .options { display: flex; gap: 10px; flex-wrap: wrap; font-size: .85rem; }
+.edition .options label { display: inline-flex; align-items: center; gap: 4px; margin: 0; font-weight: 400; }
+.edition .outils { display: flex; gap: 4px; margin-left: auto; }
+.mini { width: 36px; height: 36px; border-radius: 8px; border: 1px solid var(--bord); background: var(--surface); color: var(--texte); font: inherit; cursor: pointer; }
+.mini.danger { color: var(--rouge); }
+.mini:disabled { opacity: .35; }
+
+/* Péremptions et historique */
+.groupe-per h2 { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.liste-per { list-style: none; margin: 0; padding: 0; }
+.liste-per li { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; padding: 8px 0 8px 10px; border-bottom: 1px solid var(--bord); border-left: 4px solid var(--bord); }
+.liste-per li.perime { border-left-color: var(--rouge); }
+.liste-per li.proche { border-left-color: var(--orange); }
+.liste-per li > a { flex: 1 1 220px; }
+.per-date { font-weight: 600; font-size: .9rem; }
+.perime .per-date { color: var(--rouge); }
+.proche .per-date { color: var(--orange); }
+.remplacer { display: flex; gap: 6px; margin-left: auto; }
+.remplacer input { width: 130px; font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--bord); background: var(--surface); color: var(--texte); }
+.historique { list-style: none; padding: 0; margin: 0; }
+.historique > li { background: var(--surface); border: 1px solid var(--bord); border-left: 5px solid var(--vert); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; display: flex; flex-direction: column; gap: 2px; }
+.historique > li.anomalie { border-left-color: var(--rouge); }
+.h-date, .h-agent { font-size: .85rem; color: var(--doux); }
+.h-ok { color: var(--vert); font-size: .85rem; font-weight: 600; }
+.h-rem { font-style: italic; font-size: .9rem; }
+
+@media print {
+  .entete, .pied, .remplacer, .titre-ecran button, .fil { display: none !important; }
+  body { background: #fff; color: #000; }
+  .panneau { border: 1px solid #999; break-inside: avoid; }
+}
+
+/* Inventaires types et exemplaires */
+.bandeau { padding: 10px 14px; border-radius: var(--rayon); margin: 0 0 14px; font-size: .95rem; }
+.bandeau p { margin: 0 0 8px; }
+.bandeau.type { background: #ede7f6; color: #311b92; border: 1px solid #b39ddb; }
+.bandeau.exemplaire { background: var(--gris-clair); }
+.bandeau .exemplaires { margin: 0 0 10px; padding-left: 20px; }
+.bandeau .exemplaires li { margin: 4px 0; }
+.carte.type { border-left-color: #7e57c2; border-style: dashed; border-left-style: solid; }
+@media (prefers-color-scheme: dark) { .bandeau.type { background: #241a3a; color: #d1c4e9; border-color: #4a3a6e; } }
+.pied .erreur, #etat-reseau.erreur { color: var(--rouge); }
+
+</style>
+</head>
+<body>
+  <header class="entete">
+    <a class="marque" href="#"><img src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20512%20512%22%3E%0A%20%20%3Crect%20width%3D%22512%22%20height%3D%22512%22%20rx%3D%2296%22%20fill%3D%22%23b71c1c%22%2F%3E%0A%20%20%3Crect%20x%3D%22136%22%20y%3D%2296%22%20width%3D%22240%22%20height%3D%22320%22%20rx%3D%2228%22%20fill%3D%22%23fff%22%2F%3E%0A%20%20%3Crect%20x%3D%22196%22%20y%3D%2272%22%20width%3D%22120%22%20height%3D%2256%22%20rx%3D%2216%22%20fill%3D%22%23fff%22%20stroke%3D%22%23b71c1c%22%20stroke-width%3D%2214%22%2F%3E%0A%20%20%3Cpath%20d%3D%22M176%20196l26%2026%2046-52M176%20276l26%2026%2046-52%22%20fill%3D%22none%22%20stroke%3D%22%232e7d32%22%20stroke-width%3D%2222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%0A%20%20%3Cpath%20d%3D%22M276%20196h64M276%20276h64M190%20356h150%22%20stroke%3D%22%239e9e9e%22%20stroke-width%3D%2220%22%20stroke-linecap%3D%22round%22%2F%3E%0A%3C%2Fsvg%3E" alt="" width="32" height="32"><span><strong>Check-list SDS84</strong><small id="nom-centre"></small></span></a>
+    <button type="button" id="bouton-gestion" class="bouton-entete" aria-pressed="false">Modifier</button>
+  </header>
+  <main id="zone" tabindex="-1"><noscript>Cette application a besoin de JavaScript.</noscript></main>
+  <footer class="pied"><span id="etat-reseau"></span></footer>
+  <script>
+(() => {
+'use strict';
+// ===== js/dates.js =====
+// Dates de péremption. Repris de MySMUR (inventaires.js : jour, analyserDate, afficherDate,
+// joursRestants, etatPeremption), rendu pur : « aujourd'hui » et le seuil sont passés en paramètre.
+// Format stocké : '' (aucune date) | 'AAAA-MM' (valable jusqu'au dernier jour du mois) | 'AAAA-MM-JJ'.
+
+const FORMAT_DATE = /^\d{4}-(0[1-9]|1[0-2])(-(0[1-9]|[12]\d|3[01]))?$/;
+
+/** Jour local au format AAAA-MM-JJ. */
+function jour(d = new Date()) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/**
+ * Date saisie au clavier numérique : « 0327 » ou « 03/2027 » (fin de mois),
+ * « 15032027 » ou « 15/03/27 » (jour précis). Renvoie « 2027-03 », « 2027-03-15 »,
+ * '' (champ vidé) ou null (saisie non reconnue).
+ */
+function analyserDate(saisie) {
+  const texte = String(saisie || '');
+  if (!texte.trim()) return '';
+  const chiffres = texte.replace(/\D/g, '');
+  if (!chiffres) return null;
+  const essais = [];
+  if (chiffres.length === 4) essais.push([0, chiffres.slice(0, 2), `20${chiffres.slice(2)}`]);
+  if (chiffres.length === 6) {
+    essais.push([0, chiffres.slice(0, 2), chiffres.slice(2)]);
+    essais.push([chiffres.slice(0, 2), chiffres.slice(2, 4), `20${chiffres.slice(4)}`]);
+  }
+  if (chiffres.length === 8) essais.push([chiffres.slice(0, 2), chiffres.slice(2, 4), chiffres.slice(4)]);
+  for (const [j, m, a] of essais) {
+    const mois = Number(m);
+    const annee = Number(a);
+    const jourMois = Number(j);
+    if (mois < 1 || mois > 12 || annee < 2000 || annee > 2100) continue;
+    if (!j) return `${a}-${m}`;
+    if (jourMois >= 1 && jourMois <= new Date(annee, mois, 0).getDate()) return `${a}-${m}-${j}`;
+  }
+  return null;
+}
+
+/** Vraie date du calendrier (refuse le 31/02, que la seule expression régulière accepterait). */
+function dateValide(iso) {
+  if (iso === '') return true;
+  if (!FORMAT_DATE.test(String(iso))) return false;
+  const [a, m, j] = iso.split('-').map(Number);
+  return !j || j <= new Date(a, m, 0).getDate();
+}
+
+function afficherDate(iso) {
+  if (!iso) return '';
+  const [a, m, j] = iso.split('-');
+  return j ? `${j}/${m}/${a}` : `${m}/${a}`;
+}
+
+/**
+ * Jours avant la fin de validité (négatif : périmé). « 2027-03 » vaut jusqu'au 31 mars.
+ * Calcul en jours entiers UTC, indépendant des changements d'heure (amélioration proposée par le document MySMUR).
+ */
+function joursRestants(iso, aujourdhui = jour()) {
+  const [a, m, j] = iso.split('-').map(Number);
+  const fin = j ? Date.UTC(a, m - 1, j) : Date.UTC(a, m, 0);
+  const [ra, rm, rj] = aujourdhui.split('-').map(Number);
+  return Math.round((fin - Date.UTC(ra, rm - 1, rj)) / 86400000);
+}
+
+/** Niveau : 'sans-date' | 'perime' | 'proche' | 'ok'. Le seuil est inclus (30 j restants = proche). */
+function etatPeremption(iso, seuil = 30, aujourdhui = jour()) {
+  if (!iso) return { niveau: 'sans-date', texte: 'Date à saisir', jours: null };
+  const jours = joursRestants(iso, aujourdhui);
+  if (jours < 0) return { niveau: 'perime', texte: 'Périmé', jours };
+  if (jours <= seuil) return { niveau: 'proche', texte: jours === 0 ? 'Expire aujourd\'hui' : `Expire dans ${jours} j`, jours };
+  return { niveau: 'ok', texte: '', jours };
+}
+
+// ===== js/arbre.js =====
+// Arbre récursif de contenants. Repris de MySMUR (enfants, chemin, descendants, primaireDe, bilan,
+// articleIncomplet, remonterApresValidation), sans les modules propres à MySMUR (ambulancier, désarmement,
+// emplacements conditionnels, inventaires types). Fonctions pures : aucune dépendance au DOM.
+//
+// L'arbre est une table à plat : chaque contenant porte `parent` ('' pour une racine) et `ordre`.
+// Amélioration par rapport à MySMUR : un index parent → enfants est construit une fois (classe Arbre),
+// au lieu de refiltrer toute la table à chaque appel.
+
+
+const ID = /^[a-z0-9]{6,16}$/;
+const CATEGORIES = {
+  primaire: { nom: 'Vecteur', aide: 'véhicule ou réserve : point de départ des inventaires' },
+  immobile: { nom: 'Fixe', aide: 'coffre, tiroir, placard : ne change jamais de véhicule' },
+  mobile: { nom: 'Mobile', aide: 'sac, sacoche, ampoulier : peut changer de véhicule' },
+};
+
+/** Identifiant sans l, o, 0, 1 (relisible sur une étiquette), comme dans MySMUR. */
+function nouvelId() {
+  const alphabet = 'abcdefghijkmnpqrstuvwxyz23456789';
+  return Array.from(crypto.getRandomValues(new Uint8Array(8)), (o) => alphabet[o % alphabet.length]).join('');
+}
+
+function normaliserArticle(a) {
+  if (a.separateur) return { id: a.id, nom: String(a.nom || ''), separateur: true };
+  return {
+    id: a.id, nom: String(a.nom || ''), quantite: String(a.quantite ?? ''), peremption: a.peremption === true,
+    ...(a.facultatif ? { facultatif: true } : {}),
+    ...(a.quantiteMin ? { quantiteMin: true } : {}),
+    ...(a.commentaire ? { commentaire: String(a.commentaire) } : {}),
+  };
+}
+
+/** Fixe le schéma d'un contenant (tout champ inconnu est perdu). `centre` n'a de sens que sur un vecteur. */
+function normaliser(c) {
+  return {
+    id: c.id, parent: c.parent || '', nom: String(c.nom || ''), ordre: Number(c.ordre) || 0,
+    categorie: CATEGORIES[c.categorie] ? c.categorie : '',
+    articles: Array.isArray(c.articles) ? c.articles.map(normaliserArticle) : [],
+    ...(c.categorie === 'primaire' && c.centre ? { centre: String(c.centre) } : {}),
+    ...(c.scellable ? { scellable: true } : {}),
+    // Inventaire type (tronc commun) et exemplaires : voir types.js.
+    ...(c.modele ? { modele: true } : {}),
+    ...(c.source && ID.test(String(c.source)) ? { source: String(c.source) } : {}),
+    ...(c.base && typeof c.base === 'object' ? { base: c.base } : {}),
+    ...(c.supprime ? { supprime: true } : {}),
+    ...(c.maj ? { maj: String(c.maj) } : {}),
+  };
+}
+
+class Arbre {
+  constructor(contenants) {
+    this.table = contenants; // id → contenant
+    this.index = new Map();
+    for (const c of Object.values(contenants)) {
+      if (c.supprime) continue;
+      const p = c.parent || '';
+      if (!this.index.has(p)) this.index.set(p, []);
+      this.index.get(p).push(c);
+    }
+    for (const liste of this.index.values()) liste.sort((a, b) => a.ordre - b.ordre || a.nom.localeCompare(b.nom, 'fr'));
+  }
+
+  contenant(id) {
+    const c = this.table[id];
+    return c && !c.supprime ? c : null;
+  }
+
+  enfants(idParent) { return this.index.get(idParent || '') || []; }
+
+  /** Du vecteur jusqu'au contenant (garde-fou contre les cycles). */
+  chemin(id) {
+    const suite = [];
+    const vus = new Set();
+    for (let c = this.contenant(id); c && !vus.has(c.id); c = this.contenant(c.parent)) { vus.add(c.id); suite.unshift(c); }
+    return suite;
+  }
+
+  cheminNoms(id, sep = ' › ') { return this.chemin(id).map((x) => x.nom).join(sep); }
+
+  /** Le contenant et tout ce qu'il contient, en profondeur. */
+  descendants(id, vus = new Set()) {
+    const c = this.contenant(id);
+    if (!c || vus.has(id)) return [];
+    vus.add(id);
+    return [c, ...this.enfants(id).flatMap((f) => this.descendants(f.id, vus))];
+  }
+
+  primaireDe(id) { return this.chemin(id).find((x) => x.categorie === 'primaire') || null; }
+
+  centreDe(id) { const p = this.primaireDe(id) || this.chemin(id)[0]; return p ? p.centre || '' : ''; }
+
+  vecteurs(centre) {
+    return this.enfants('').filter((c) => !c.modele && (!centre || c.centre === centre));
+  }
+
+  /** Inventaires types (tronc commun, communs à tous les centres). */
+  types() { return this.enfants('').filter((c) => c.modele); }
+
+  /** Dans un inventaire type (qui ne se vérifie jamais) ? */
+  dansUnModele(id) { return this.chemin(id).some((x) => x.modele); }
+
+  /** Déplacer `id` sous `nouveauParent` créerait-il un cycle ? (le serveur MySMUR ne le vérifiait pas) */
+  creeraitCycle(id, nouveauParent) {
+    return nouveauParent === id || this.descendants(id).some((d) => d.id === nouveauParent);
+  }
+}
+
+const aCocher = (c) => (c.articles || []).filter((a) => !a.separateur);
+const suiviPeremption = (a) => a.peremption === true;
+
+/** Quantité attendue (null si la quantité n'est pas un nombre). */
+function attendue(a) {
+  const n = Number(String(a.quantite || '').replace(',', '.'));
+  return String(a.quantite || '').trim() && Number.isFinite(n) ? n : null;
+}
+
+/** Écart de quantité : en dessous, ou au-dessus si la quantité est exacte. */
+const ecartQuantite = (attendu, trouve, min) => trouve < attendu || (!min && trouve > attendu);
+
+/** Manquant : non coché, ou coché avec une quantité hors attente (jamais pour un article facultatif). */
+const articleIncomplet = (a) => !a.facultatif && (!a.ok || (a.attendu !== undefined && ecartQuantite(a.attendu, a.quantite, a.min)));
+
+/**
+ * Une vérification compte-t-elle encore ? MySMUR repart de zéro chaque jour (periodicite = 1).
+ * HYPOTHÈSE SDS84 : périodicité réglable par centre, en jours ; 1 par défaut.
+ */
+function verifEnCours(v, aujourdhui, periodicite = 1) {
+  if (!v || !v.date) return null;
+  const d = new Date(v.date);
+  const jv = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  const [a, m, j] = aujourdhui.split('-').map(Number);
+  const ecart = Math.round((Date.UTC(a, m - 1, j) - jv) / 86400000);
+  return ecart >= 0 && ecart < Math.max(1, periodicite) ? v : null;
+}
+
+/**
+ * État d'un contenant et de tout ce qu'il contient : compteurs vérifiés / manquants / périmés.
+ * ctx = { etat, seuil, aujourdhui, periodicite }.
+ */
+function bilan(arbre, id, ctx) {
+  const { etat, seuil = 30, aujourdhui, periodicite = 1 } = ctx;
+  const b = { total: 0, faits: 0, manquants: 0, perimes: 0, proches: 0, sansDate: 0, listeManquants: [], remarques: [] };
+  arbre.descendants(id).forEach((c) => {
+    if (arbre.dansUnModele(c.id)) return; // un inventaire type ne se vérifie pas
+    if (aCocher(c).length) {
+      b.total += 1;
+      const v = verifEnCours(etat.verifs[c.id], aujourdhui, periodicite);
+      if (v) {
+        b.faits += 1;
+        b.manquants += v.manquants.length;
+        v.manquants.forEach((m) => b.listeManquants.push({ nom: m.nom, ou: c.id }));
+        if (v.remarque) b.remarques.push({ texte: v.remarque, ou: c.id, agent: v.agent });
+      }
+    }
+    aCocher(c).filter(suiviPeremption).forEach((a) => {
+      const p = etatPeremption(datePeremption(etat, c.id, a.id), seuil, aujourdhui).niveau;
+      if (p === 'perime') b.perimes += 1;
+      else if (p === 'proche') b.proches += 1;
+      else if (p === 'sans-date') b.sansDate += 1;
+    });
+  });
+  b.complet = b.total > 0 && b.faits === b.total;
+  b.anomalie = b.manquants > 0 || b.perimes > 0;
+  b.classe = b.total === 0 ? 'vide' : (b.complet ? `fait${b.anomalie ? ' anomalie' : ''}` : (b.faits ? 'encours' : 'afaire'));
+  return b;
+}
+
+const datePeremption = (etat, idContenant, idArticle) => (etat.peremptions[`${idContenant}/${idArticle}`] || {}).date || '';
+
+/**
+ * Après une validation : s'il reste des sous-contenants à faire, on reste ici ; sinon on remonte au premier
+ * étage incomplet, ou au vecteur si tout est fait. Renvoie l'id où aller.
+ */
+function apresValidation(arbre, c, ctx) {
+  const aFinir = (x) => { const bx = bilan(arbre, x.id, ctx); return bx.total > 0 && !bx.complet; };
+  if (arbre.enfants(c.id).some(aFinir)) return c.id;
+  const etages = arbre.chemin(c.id).slice(0, -1).reverse();
+  const cible = etages.find(aFinir) || etages[etages.length - 1];
+  return cible ? cible.id : c.id;
+}
+
+/** Toutes les péremptions périmées ou proches sous un ensemble de vecteurs, de la plus urgente à la moins urgente. */
+function alertesPeremption(arbre, racines, ctx) {
+  const { etat, seuil = 30, aujourdhui } = ctx;
+  const alertes = [];
+  racines.forEach((r) => arbre.descendants(r.id).filter((c) => !arbre.dansUnModele(c.id)).forEach((c) => aCocher(c).filter(suiviPeremption).forEach((a) => {
+    const date = datePeremption(etat, c.id, a.id);
+    const p = etatPeremption(date, seuil, aujourdhui);
+    if (p.niveau === 'perime' || p.niveau === 'proche') alertes.push({ c, a, date, p, jours: p.jours });
+  })));
+  return alertes.sort((x, y) => x.jours - y.jours);
+}
+
+// ===== js/types.js =====
+// Inventaires types et exemplaires : un tronc commun (le type) et ses copies, avec adaptations locales.
+// Repris de MySMUR (instantane, vueExemplaire, personnalisations, copierDepuisModele, fusionnerArticles,
+// repercuter, repercuterEnChaine), sans photos ni gommettes, et sans question à l'utilisateur :
+// en cas de conflit, l'adaptation locale est toujours conservée (et comptée).
+//
+// Principe : chaque contenant d'un exemplaire garde `source` (le contenant du type qu'il copie) et `base`
+// (l'état du type à la dernière répercussion). Fusion à trois voies, champ par champ et article par article :
+//   - l'exemplaire est resté égal à `base` : il prend la nouvelle valeur du type ;
+//   - il a été modifié localement : on garde sa valeur (adaptation locale).
+// Toutes les fonctions travaillent sur la table `contenants` (id → contenant), modifiée sur place.
+
+
+/** JSON aux clés triées : même contenu, même texte. */
+function canonique(v) {
+  if (Array.isArray(v)) return `[${v.map(canonique).join(',')}]`;
+  if (v && typeof v === 'object') return `{${Object.keys(v).sort().filter((k) => v[k] !== undefined).map((k) => `${JSON.stringify(k)}:${canonique(v[k])}`).join(',')}}`;
+  return JSON.stringify(v);
+}
+const egal = (a, b) => canonique(a === undefined ? null : a) === canonique(b === undefined ? null : b);
+const copie = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
+
+const vivant = (t, id) => (t[id] && !t[id].supprime ? t[id] : null);
+const enfantsDe = (t, id) => Object.values(t).filter((c) => !c.supprime && (c.parent || '') === (id || ''))
+  .sort((a, b) => a.ordre - b.ordre || a.nom.localeCompare(b.nom, 'fr'));
+function chemin(t, id) {
+  const suite = []; const vus = new Set();
+  for (let c = vivant(t, id); c && !vus.has(c.id); c = vivant(t, c.parent)) { vus.add(c.id); suite.unshift(c); }
+  return suite;
+}
+function descendants(t, id, vus = new Set()) {
+  const c = vivant(t, id);
+  if (!c || vus.has(id)) return [];
+  vus.add(id);
+  return [c, ...enfantsDe(t, id).flatMap((f) => descendants(t, f.id, vus))];
+}
+
+const dansUnModele = (t, id) => chemin(t, id).some((x) => x.modele);
+const racineModele = (t, id) => chemin(t, id).find((x) => x.modele) || null;
+/** Racines des exemplaires d'un type. */
+const exemplairesDe = (t, idModele) => Object.values(t).filter((x) => !x.supprime && x.source === idModele);
+
+/** Exemplaires réels (hors types) d'un type, y compris ceux atteints via un autre type qui le contient. */
+function exemplairesReels(t, idModele) {
+  const vus = new Set();
+  const reels = (e, profondeur) => {
+    if (!dansUnModele(t, e.id)) return [e];
+    if (profondeur > 10) return [];
+    const hote = racineModele(t, e.id);
+    return exemplairesDe(t, hote.id).flatMap((r) => descendants(t, r.id).filter((d) => d.source === e.id))
+      .flatMap((d) => reels(d, profondeur + 1));
+  };
+  return exemplairesDe(t, idModele).flatMap((e) => reels(e, 0)).filter((x) => !vus.has(x.id) && vus.add(x.id));
+}
+
+/** Racine de l'exemplaire auquel appartient ce contenant (null s'il n'en fait pas partie). */
+function racineExemplaire(t, id) {
+  const ch = chemin(t, id);
+  for (let i = ch.length - 1; i >= 0; i--) {
+    const src = vivant(t, ch[i].source);
+    if (src && src.modele) return ch[i];
+  }
+  return null;
+}
+
+/** Article réduit à ce qui se répercute. */
+const sigArticle = (a) => (a.separateur ? { separateur: true, nom: a.nom }
+  : { nom: a.nom, quantite: String(a.quantite || ''), peremption: a.peremption === true, quantiteMin: a.quantiteMin === true || undefined, facultatif: a.facultatif === true || undefined, commentaire: a.commentaire || undefined });
+
+/** Instantané d'un contenant du type : ce que ses exemplaires doivent reproduire. */
+function instantane(t, m) {
+  return {
+    nom: m.nom, ordre: m.ordre, categorie: m.categorie, scellable: m.scellable === true,
+    articles: m.articles.map((a) => ({ id: a.id, ...sigArticle(a) })),
+    enfants: enfantsDe(t, m.id).map((x) => x.id),
+  };
+}
+
+/** Le même instantané, vu depuis un contenant d'exemplaire (enfants traduits vers les ids du type). */
+function vueExemplaire(t, e) {
+  return {
+    nom: e.nom, ordre: e.ordre, categorie: e.categorie, scellable: e.scellable === true,
+    articles: e.articles.map((a) => ({ id: a.id, ...sigArticle(a) })),
+    // Un exemplaire d'un autre type rangé ici à la main n'est pas une copie d'un enfant du type.
+    enfants: enfantsDe(t, e.id).filter((x) => !(vivant(t, x.source) || {}).modele).map((x) => x.source).filter(Boolean),
+  };
+}
+
+const LIBELLES = { nom: 'nom', ordre: 'place', categorie: 'type de contenant', scellable: 'scellé', articles: 'liste d\'articles', enfants: 'sous-contenants' };
+
+/** Champs adaptés localement (différents de l'état du type à la dernière répercussion). */
+function personnalisations(t, e) {
+  if (!e.base) return [];
+  const v = vueExemplaire(t, e);
+  const racine = !vivant(t, e.parent) || !vivant(t, e.parent).source;
+  return Object.keys(LIBELLES).filter((k) => !(racine && (k === 'nom' || k === 'ordre')))
+    .filter((k) => !egal(v[k], e.base[k]));
+}
+const toutPersonnalise = (t, e) => personnalisations(t, e).length > 0 || enfantsDe(t, e.id).some((f) => toutPersonnalise(t, f));
+
+/** L'exemplaire est-il en retard sur le type (le type a changé depuis la dernière répercussion) ? */
+function enRetard(t, e) {
+  const m = vivant(t, e.source);
+  if (!m || !e.base) return false;
+  if (!egal(instantane(t, m), e.base)) return true;
+  return enfantsDe(t, e.id).some((f) => f.source && vivant(t, f.source) && !vivant(t, f.source).modele && enRetard(t, f));
+}
+
+/** Copie d'un contenant du type (et de tout ce qu'il contient) dans un exemplaire. */
+function copierDepuisModele(t, m, parent, ordre) {
+  const c = normaliser({ ...copie(m), id: nouvelId(), parent, ordre, source: m.id, base: instantane(t, m) });
+  delete c.modele;
+  t[c.id] = c;
+  enfantsDe(t, m.id).forEach((f) => copierDepuisModele(t, f, c.id, f.ordre));
+  return c;
+}
+
+/** Fusion des articles : type (nouveau), base (ancien type), exemplaire. Renvoie [articles, nb d'adaptations conservées]. */
+function fusionnerArticles(e, base, m, forcer) {
+  const parId = (l) => Object.fromEntries((l || []).map((a) => [a.id, a]));
+  const I = parId(e.articles); const B = parId(base); const M = parId(m.articles);
+  let conserves = 0;
+  const idsI = e.articles.map((a) => a.id);
+  const ordreInchange = egal(idsI, (base || []).map((a) => a.id));
+  const communs = (l) => l.map((a) => a.id).filter((id) => I[id] && M[id]);
+  const ordreConflit = !forcer && !ordreInchange && !egal(communs(e.articles), communs(m.articles));
+  const ordreModele = forcer || ordreInchange;
+  const ordre = ordreModele
+    ? [...m.articles.map((a) => a.id), ...idsI.filter((id) => !M[id])]
+    : [...idsI, ...m.articles.map((a) => a.id).filter((id) => !I[id] && !B[id])];
+  if (ordreConflit) conserves += 1;
+  const resultat = [];
+  ordre.forEach((id) => {
+    const i = I[id]; const b = B[id]; const mm = M[id];
+    if (i && mm) {
+      if (forcer || (b && egal(sigArticle(i), sigArticle(b)))) resultat.push(copie(mm));
+      else { resultat.push(i); if (!egal(sigArticle(i), sigArticle(mm))) conserves += 1; }
+    } else if (i && !mm) {
+      if (b && (forcer || egal(sigArticle(i), sigArticle(b)))) return; // retiré du type
+      if (forcer && !b) return; // ajouté localement : « Revenir au type » le retire
+      resultat.push(i);
+      if (b) conserves += 1; // retiré du type mais modifié ici : conservé
+    } else if (!i && mm) {
+      if (!b || forcer) resultat.push(copie(mm)); // nouveau dans le type
+      else conserves += 1; // retiré localement : reste retiré
+    }
+  });
+  return [resultat, conserves];
+}
+
+function supprimerAvecContenu(t, c) { descendants(t, c.id).forEach((x) => { x.supprime = true; }); }
+
+/**
+ * Répercute le contenant `m` du type sur le contenant `e` de l'exemplaire, et récursivement.
+ * `forcer` : « Revenir au type » (ce contenant et tout son contenu). `racine` : le sac garde son nom et sa place.
+ */
+function repercuter(t, e, m, forcer = false, racine = false) {
+  const r = { modifies: 0, conserves: 0 };
+  const base = e.base || instantane(t, m);
+  const v = vueExemplaire(t, e);
+  const nm = instantane(t, m);
+  const avant = canonique(e);
+  ['nom', 'ordre', 'categorie', 'scellable'].forEach((k) => {
+    if (racine && (k === 'nom' || k === 'ordre')) return;
+    if (forcer || egal(v[k], base[k])) e[k] = copie(m[k]);
+    else if (!egal(v[k], nm[k])) r.conserves += 1;
+  });
+  if (!e.scellable) delete e.scellable;
+  enfantsDe(t, m.id).forEach((mf) => {
+    const ef = enfantsDe(t, e.id).find((x) => x.source === mf.id);
+    if (ef) {
+      const rf = repercuter(t, ef, mf, forcer, false);
+      r.modifies += rf.modifies; r.conserves += rf.conserves;
+    } else if (forcer || !base.enfants.includes(mf.id)) {
+      copierDepuisModele(t, mf, e.id, mf.ordre); r.modifies += 1;
+    } else r.conserves += 1; // retiré de ce sac localement : reste retiré
+  });
+  enfantsDe(t, e.id).forEach((ef) => {
+    if (!ef.source || nm.enfants.includes(ef.source) || (vivant(t, ef.source) || {}).modele) return;
+    if (base.enfants.includes(ef.source) && (forcer || !toutPersonnalise(t, ef))) { supprimerAvecContenu(t, ef); r.modifies += 1; }
+    else if (base.enfants.includes(ef.source)) r.conserves += 1; // retiré du type mais adapté ici : conservé
+  });
+  if (forcer) enfantsDe(t, e.id).filter((x) => !x.source).forEach((x) => { supprimerAvecContenu(t, x); });
+  const [articles, conserves] = fusionnerArticles(e, base.articles, m, forcer);
+  e.articles = articles;
+  r.conserves += conserves;
+  e.base = nm;
+  if (canonique(e) !== avant) r.modifies += 1;
+  return r;
+}
+
+/**
+ * Répercute le type `m` sur ses exemplaires, puis, si ces exemplaires sont eux-mêmes rangés dans un autre type
+ * (ex. une pochette type dans le sac type), répercute ce type-là sur ses exemplaires, et ainsi de suite.
+ */
+function repercuterEnChaine(t, m, choisis = exemplairesDe(t, m.id)) {
+  const bilan = { modifies: 0, conserves: 0, etapes: [] };
+  const vus = new Set([m.id]);
+  const file = [{ modele: m.id, ids: choisis.map((x) => x.id) }];
+  for (let n = 0; file.length && n < 20; n++) {
+    const { modele, ids } = file.shift();
+    const mm = vivant(t, modele);
+    if (!mm) continue;
+    const racines = ids.map((id) => vivant(t, id)).filter(Boolean);
+    racines.forEach((e) => { const r = repercuter(t, e, mm, false, true); bilan.modifies += r.modifies; bilan.conserves += r.conserves; });
+    bilan.etapes.push({ type: mm.nom, exemplaires: racines.map((x) => x.nom) });
+    racines.forEach((e) => {
+      const parent = racineModele(t, e.id);
+      if (!parent || parent.id === e.id || vus.has(parent.id)) return;
+      vus.add(parent.id);
+      file.push({ modele: parent.id, ids: exemplairesDe(t, parent.id).map((x) => x.id) });
+    });
+  }
+  return bilan;
+}
+
+// ===== js/stockage.js =====
+// Stockage local de l'appareil et file d'attente des saisies.
+// HYPOTHÈSE : pas encore de serveur. Toutes les saisies (vérifications, dates, changements de structure)
+// sont gardées dans une file d'attente horodatée, prête à être envoyée quand un backend sera choisi
+// (même principe que la file hors ligne de MySMUR : idSaisie pour ignorer un renvoi doublé, dateSaisie).
+
+
+const PREFIXE = 'sds84_v1_';
+const CLES = { structure: 'structure', etat: 'etat', brouillons: 'brouillons', file: 'file', agent: 'agent', prefs: 'prefs', synchro: 'synchro' };
+
+function lire(cle, defaut) {
+  try { return JSON.parse(localStorage.getItem(PREFIXE + cle)) || defaut; } catch (e) { return defaut; }
+}
+function ecrire(cle, valeur) {
+  try { localStorage.setItem(PREFIXE + cle, JSON.stringify(valeur)); return true; } catch (e) { return false; }
+}
+
+function normaliserCentre(c) {
+  const seuil = Math.round(Number(c.alerteJours));
+  const per = Math.round(Number(c.periodicite));
+  return {
+    id: c.id, nom: String(c.nom || ''),
+    alerteJours: seuil >= 1 && seuil <= 365 ? seuil : 30,
+    periodicite: per >= 1 && per <= 90 ? per : 1,
+  };
+}
+
+function normaliserStructure(s) {
+  const centres = {};
+  Object.values((s && s.centres) || {}).forEach((c) => { if (c && c.id) centres[c.id] = normaliserCentre(c); });
+  const contenants = {};
+  Object.values((s && s.contenants) || {}).forEach((c) => { if (c && c.id) contenants[c.id] = normaliser(c); });
+  return { version: 1, centres, contenants };
+}
+
+const charger = {
+  structure: () => lire(CLES.structure, null),
+  etat: () => {
+    const e = lire(CLES.etat, {});
+    return { verifs: e.verifs || {}, peremptions: e.peremptions || {}, historique: Array.isArray(e.historique) ? e.historique : [] };
+  },
+  brouillons: () => lire(CLES.brouillons, { jour: '', liste: {} }),
+  file: () => lire(CLES.file, []),
+  agent: () => lire(CLES.agent, null),
+  prefs: () => lire(CLES.prefs, { centre: '' }),
+  derniereSynchro: () => lire(CLES.synchro, ''),
+};
+
+const sauver = {
+  structure: (v) => ecrire(CLES.structure, v),
+  etat: (v) => ecrire(CLES.etat, v),
+  brouillons: (v) => ecrire(CLES.brouillons, v),
+  file: (v) => ecrire(CLES.file, v),
+  agent: (v) => ecrire(CLES.agent, v),
+  prefs: (v) => ecrire(CLES.prefs, v),
+  derniereSynchro: (v) => ecrire(CLES.synchro, v),
+};
+
+/** Ajoute une saisie à la file d'attente ; false si la mémoire de l'appareil est pleine. */
+function ajouterAFile(saisie) {
+  const file = charger.file();
+  file.push({ ...saisie, idSaisie: nouvelId() + nouvelId(), dateSaisie: new Date().toISOString() });
+  return sauver.file(file);
+}
+
+/** Met en file tout le contenu (centres, contenants, dates) : pour envoyer une démo ou une sauvegarde au serveur. */
+function mettreToutEnFile(structure, etat) {
+  Object.values(structure.centres).forEach((centre) => ajouterAFile({ action: 'enregistrerCentre', centre }));
+  Object.values(structure.contenants).forEach((contenant) => ajouterAFile({ action: 'enregistrerContenant', contenant }));
+  Object.entries(etat.peremptions).forEach(([cle, p]) => {
+    const [contenant, article] = cle.split('/');
+    const c = structure.contenants[contenant];
+    const a = c && c.articles.find((x) => x.id === article);
+    if (a) ajouterAFile({ action: 'majPeremption', contenant, article, agent: p.agent || '', detail: { nom: a.nom, peremption: p.date } });
+  });
+}
+
+function toutEffacer() {
+  Object.values(CLES).forEach((c) => { try { localStorage.removeItem(PREFIXE + c); } catch (e) { /* rien */ } });
+}
+
+/** Sauvegarde complète (structure + état), pour transférer d'un appareil à l'autre en attendant un serveur. */
+function exporter(structure, etat) {
+  return JSON.stringify({ application: 'checklist-sds84', format: 1, exporteLe: new Date().toISOString(), structure, etat }, null, 1);
+}
+
+function importer(texte) {
+  const d = JSON.parse(texte);
+  if (!d || d.application !== 'checklist-sds84' || !d.structure) throw new Error('Ce fichier n\'est pas une sauvegarde de Check-list SDS84.');
+  const e = d.etat || {};
+  return {
+    structure: normaliserStructure(d.structure),
+    etat: { verifs: e.verifs || {}, peremptions: e.peremptions || {}, historique: Array.isArray(e.historique) ? e.historique : [] },
+  };
+}
+
+// ===== js/demo.js =====
+// Données de démonstration, FICTIVES : contenus et quantités inventés pour essayer l'appli,
+// pas la dotation réelle des vecteurs du SDIS 84.
+
+
+function donneesDemo(aujourdhui = new Date()) {
+  const contenants = {};
+  const peremptions = {};
+  const plusJours = (n) => { const d = new Date(aujourdhui); d.setDate(d.getDate() + n); return jour(d); };
+  const plusMois = (n) => { const d = new Date(aujourdhui.getFullYear(), aujourdhui.getMonth() + n, 1); return jour(d).slice(0, 7); };
+
+  let ordre = 0;
+  function noeud(parent, nom, categorie, articles = [], extra = {}) {
+    const id = nouvelId();
+    const liste = articles.map((a) => {
+      if (typeof a === 'string') return { id: nouvelId(), nom: a, separateur: true };
+      const [nomA, quantite, opts = {}] = a;
+      const art = { id: nouvelId(), nom: nomA, quantite: String(quantite), peremption: Boolean(opts.per !== undefined), ...(opts.fac ? { facultatif: true } : {}), ...(opts.min ? { quantiteMin: true } : {}) };
+      if (opts.per) peremptions[`${id}/${art.id}`] = { date: opts.per, maj: new Date(aujourdhui).toISOString(), agent: 'Démonstration' };
+      return art;
+    });
+    contenants[id] = normaliser({ id, parent, nom, categorie, articles: liste, ordre: ordre++, ...extra });
+    return id;
+  }
+
+  // ---- CS Avignon : VLI ----
+  const vli = noeud('', 'VLI Avignon', 'primaire', [], { centre: 'avignon' });
+  const coffre = noeud(vli, 'Coffre', 'immobile', [
+    ['Défibrillateur semi-automatique', 1],
+    ['Électrodes DSA adulte', 2, { per: plusMois(14) }],
+    ['Électrodes DSA pédiatriques', 1, { per: plusJours(-6) }],
+    ['Couverture de survie', 2, { min: true }],
+    ['Gants nitrile (boîte)', 1],
+  ]);
+  noeud(vli, 'Cabine', 'immobile', [
+    ['Lampe torche', 1], ['Gilet haute visibilité', 2], ['Tablette de transmission', 1, { fac: true }],
+  ]);
+  // Inventaire type (tronc commun départemental) : le sac ISP. Ses exemplaires sont copiés plus bas.
+  const sac = noeud('', 'Sac ISP (type)', 'mobile', [], { scellable: true, modele: true });
+  noeud(sac, 'Poche ventilation', '', [
+    ['BAVU adulte', 1], ['BAVU pédiatrique', 1],
+    ['Masque haute concentration adulte', 2, { per: plusMois(20) }],
+    ['Jeu de canules de Guedel', 1, { per: plusMois(9) }],
+    ['Aspirateur de mucosités manuel', 1],
+  ]);
+  noeud(sac, 'Poche perfusion', '', [
+    'Cathéters',
+    ['Cathéter 14G', 2, { per: plusMois(30) }],
+    ['Cathéter 18G', 2, { per: plusMois(30) }],
+    ['Cathéter 20G', 4, { min: true, per: plusJours(12) }],
+    ['Cathéter 22G', 2, { per: '' }],
+    'Solutés et pose',
+    ['NaCl 0,9 % 250 mL', 2, { per: plusMois(11) }],
+    ['Tubulure de perfusion', 2, { per: plusMois(26) }],
+    ['Garrot veineux', 1],
+    ['Pansement transparent', 4, { min: true, per: plusMois(18) }],
+    ['Compresses stériles (sachet)', 10, { min: true, per: plusJours(25) }],
+  ]);
+  noeud(sac, 'Poche hémorragie', '', [
+    ['Garrot tourniquet', 2], ['Pansement compressif d\'urgence', 2, { per: plusMois(40) }],
+    ['Pansement hémostatique', 1, { per: plusJours(-40) }],
+  ]);
+  // Exemplaires du sac type : les dates saisies sur le type servent de dates de départ, puis le type n'en a plus.
+  const exemplaire = (parent, nom) => {
+    const racine = copierDepuisModele(contenants, contenants[sac], parent, 0);
+    racine.nom = nom;
+    const copies = [racine];
+    for (let i = 0; i < copies.length; i++) Object.values(contenants).filter((x) => x.parent === copies[i].id).forEach((x) => copies.push(x));
+    copies.forEach((x) => x.articles.forEach((a) => {
+      const d = peremptions[`${x.source}/${a.id}`];
+      if (d) peremptions[`${x.id}/${a.id}`] = { ...d };
+    }));
+    return racine;
+  };
+  exemplaire(coffre, 'Sac ISP rouge');
+
+  noeud(coffre, 'Ampoulier ISP', 'mobile', [
+    ['Adrénaline 1 mg/1 mL', 10, { per: plusMois(7) }],
+    ['Paracétamol 1 g injectable', 2, { per: plusMois(22) }],
+    ['Glucose 30 % 10 mL', 2, { per: plusJours(3) }],
+    ['Naloxone 0,4 mg/1 mL', 2, { per: plusMois(15) }],
+    ['Salbutamol 5 mg nébulisation', 4, { per: plusMois(5) }],
+  ], { scellable: true });
+
+  // ---- CS Avignon : VL médecin ----
+  const vlm = noeud('', 'VL Médecin Avignon', 'primaire', [], { centre: 'avignon' });
+  const coffreM = noeud(vlm, 'Coffre', 'immobile', [['Scope multiparamétrique', 1], ['Bouteille O2 portable', 1]]);
+  const sacM = noeud(coffreM, 'Sac médecin', 'mobile', [], { scellable: true });
+  noeud(sacM, 'Poche intubation', '', [
+    ['Laryngoscope + lames', 1], ['Sonde d\'intubation 7', 1, { per: plusMois(16) }],
+    ['Sonde d\'intubation 7,5', 1, { per: plusMois(16) }], ['Mandrin d\'intubation', 1, { per: plusJours(18) }],
+    ['Filtre antibactérien', 2, { per: plusMois(28) }],
+  ]);
+  noeud(sacM, 'Ampoulier médecin', 'mobile', [
+    ['Adrénaline 1 mg/1 mL', 10, { per: plusMois(7) }], ['Kétamine 50 mg/5 mL', 2, { per: plusMois(13) }],
+    ['Midazolam 5 mg/1 mL', 2, { per: '' }], ['Amiodarone 150 mg/3 mL', 4, { per: plusMois(19) }],
+  ], { scellable: true });
+
+  // ---- CS Carpentras : un VLI avec le même sac type, adapté localement ----
+  const vliC = noeud('', 'VLI Carpentras', 'primaire', [], { centre: 'carpentras' });
+  const coffreC = noeud(vliC, 'Coffre', 'immobile', [['Défibrillateur semi-automatique', 1], ['Couverture de survie', 2, { min: true }]]);
+  const sacC = exemplaire(coffreC, 'Sac ISP bleu');
+  const pocheC = Object.values(contenants).find((x) => x.parent === sacC.id && x.nom === 'Poche perfusion');
+  pocheC.articles.find((a) => a.nom === 'Cathéter 20G').quantite = '6'; // adaptation locale
+  pocheC.articles.splice(5, 0, { id: nouvelId(), nom: 'Cathéter 24G (pédiatrie)', quantite: '2', peremption: true });
+
+  // Le type ne porte pas de dates : seules ses copies réelles en ont.
+  Object.keys(peremptions).forEach((cle) => { const c = contenants[cle.split('/')[0]]; if (c && (c.modele || contenants[c.parent]?.modele)) delete peremptions[cle]; });
+
+  return {
+    structure: {
+      version: 1,
+      centres: {
+        avignon: { id: 'avignon', nom: 'CS Avignon', alerteJours: 30, periodicite: 1 },
+        carpentras: { id: 'carpentras', nom: 'CS Carpentras', alerteJours: 30, periodicite: 1 },
+      },
+      contenants,
+    },
+    etat: { verifs: {}, peremptions, historique: [] },
+  };
+}
+
+// ===== js/synchro.js =====
+// Synchronisation avec le backend Apps Script.
+// - Page servie par Apps Script (HtmlService) : appel par google.script.run.api(...).
+// - Page hébergée ailleurs (ex. GitHub Pages) : POST text/plain vers URL_API (l'URL /exec du déploiement).
+// - Sans l'un ni l'autre : mode local, rien n'est envoyé (les saisies restent dans la file).
+// Principe repris de MySMUR : on envoie d'abord la file d'attente (le serveur ignore un renvoi doublé
+// grâce à idSaisie), puis on relit tout ; tant que la file n'est pas vide, l'appareil garde sa version.
+
+
+const URL_API = ''; // ex. 'https://script.google.com/macros/s/…/exec' si le front n'est pas servi par Apps Script
+
+const avecServeur = () => Boolean(window.google && google.script && google.script.run) || Boolean(URL_API);
+
+function appeler(requete) {
+  if (window.google && google.script && google.script.run) {
+    return new Promise((ok, ko) => google.script.run.withSuccessHandler(ok).withFailureHandler(ko).api(requete));
+  }
+  return fetch(URL_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(requete) })
+    .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); });
+}
+
+let enCours = null;
+
+/**
+ * Envoie la file puis relit le serveur. Renvoie { donnees } (structure + état du serveur) si la file est vide
+ * après l'envoi, { donnees: null } sinon ; lève une erreur si le serveur est injoignable.
+ */
+function synchroniser() {
+  if (!avecServeur()) return Promise.resolve({ donnees: null, local: true });
+  if (enCours) return enCours;
+  enCours = (async () => {
+    const file = charger.file();
+    let refuses = [];
+    if (file.length) {
+      const r = await appeler({ action: 'envoyer', saisies: file });
+      if (!r || !r.ok) throw new Error((r && r.erreur) || 'Envoi refusé');
+      const faits = new Set(r.traites);
+      refuses = r.refuses || [];
+      const nonRefuses = new Set(refuses.map((x) => x.idSaisie));
+      // Les saisies refusées par le serveur (donnée invalide) sont retirées aussi, pour ne pas bloquer la file.
+      sauver.file(charger.file().filter((s) => !faits.has(s.idSaisie) && !nonRefuses.has(s.idSaisie)));
+    }
+    if (charger.file().length) return { donnees: null, refuses };
+    const l = await appeler({ action: 'lire' });
+    if (!l || !l.ok) throw new Error((l && l.erreur) || 'Lecture refusée');
+    sauver.derniereSynchro(new Date().toISOString());
+    return { donnees: { structure: l.structure, etat: l.etat }, refuses };
+  })().finally(() => { enCours = null; });
+  return enCours;
+}
+
+// ===== js/app.js =====
+// Interface de Check-list SDS84 : accueil des vecteurs, navigation dans l'arbre (#inv=<id>, l'URL est l'état,
+// comme dans MySMUR), liste à cocher avec quantités et péremptions, gestion de la structure, vue transversale
+// des péremptions, historique et réglages.
+
+
+const VERSION = '0.3.0';
+const QUALITES = ['Infirmier', 'Médecin', 'Sapeur-pompier', 'Pharmacien', 'Autre'];
+
+let structure; let etat; let brouillons; let agent; let prefs; let arbre;
+let gestion = false;
+let confirmer = '';
+let avis = null; // { texte, type }
+const zone = document.getElementById('zone');
+
+// ---------- Démarrage ----------
+
+function demarrer() {
+  const s = charger.structure();
+  if (s) { structure = normaliserStructure(s); etat = charger.etat(); } else if (avecServeur()) {
+    // Branché sur le serveur : on part vide, la première synchronisation apporte les données.
+    structure = normaliserStructure({}); etat = { verifs: {}, peremptions: {}, historique: [] };
+  } else {
+    // HYPOTHÈSE : sans serveur ni données, on charge la démonstration (fictive) pour pouvoir essayer l'appli.
+    const d = donneesDemo();
+    structure = normaliserStructure(d.structure); etat = d.etat;
+    sauver.structure(structure); sauver.etat(etat);
+  }
+  brouillons = charger.brouillons();
+  agent = charger.agent();
+  prefs = charger.prefs();
+  if (!structure.centres[prefs.centre]) prefs.centre = Object.keys(structure.centres)[0] || '';
+  reconstruire();
+  window.addEventListener('hashchange', () => { confirmer = ''; rendre(); window.scrollTo(0, 0); });
+  window.addEventListener('online', () => { majEntete(); lancerSynchro(); });
+  setInterval(lancerSynchro, 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) lancerSynchro(); });
+  lancerSynchro();
+  window.addEventListener('offline', majEntete);
+  zone.addEventListener('click', surClic);
+  zone.addEventListener('change', surChangement);
+  zone.addEventListener('submit', surEnvoi);
+  document.getElementById('bouton-gestion').addEventListener('click', () => { gestion = !gestion; confirmer = ''; rendre({ garder: true }); });
+  rendre();
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+function reconstruire() { arbre = new Arbre(structure.contenants); }
+
+// ---------- Synchronisation ----------
+
+let etatSynchro = { texte: '', erreur: false };
+let minuterie = null;
+function mettreEnFile(saisie) {
+  const ok = ajouterAFile(saisie);
+  clearTimeout(minuterie);
+  minuterie = setTimeout(lancerSynchro, 1500); // regroupe les saisies rapprochées
+  return ok;
+}
+
+function lancerSynchro() {
+  if (!avecServeur() || !navigator.onLine) { majEntete(); return; }
+  synchroniser().then(({ donnees, refuses }) => {
+    etatSynchro = { texte: '', erreur: false };
+    if (refuses && refuses.length) avis = { texte: `Refusé par le serveur : ${refuses.map((x) => x.erreur).join(' ; ')}`, type: 'erreur' };
+    if (!donnees) { majEntete(); return; }
+    const s = normaliserStructure(donnees.structure);
+    const e2 = { verifs: donnees.etat.verifs || {}, peremptions: donnees.etat.peremptions || {}, historique: donnees.etat.historique || [] };
+    if (!Object.keys(s.centres).length) {
+      // Serveur neuf : on y crée le premier centre.
+      const id = 'avignon';
+      s.centres[id] = normaliserCentre({ id, nom: 'CS Avignon' });
+      mettreEnFile({ action: 'enregistrerCentre', centre: s.centres[id] });
+    }
+    const change = canonique(s) !== canonique(structure) || canonique(e2) !== canonique(etat);
+    structure = s; etat = e2;
+    sauver.structure(structure); sauver.etat(etat);
+    if (!structure.centres[prefs.centre]) { prefs.centre = Object.keys(structure.centres)[0] || ''; sauver.prefs(prefs); }
+    reconstruire();
+    // On ne redessine pas sous les doigts de quelqu'un qui tape.
+    const saisie = document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName);
+    if (change && !saisie) rendre({ garder: true }); else majEntete();
+  }).catch((err) => { etatSynchro = { texte: `Serveur injoignable (${err.message || err})`, erreur: true }; majEntete(); });
+}
+
+const centreCourant = () => structure.centres[prefs.centre] || normaliserCentre({ id: '', nom: '' });
+const centreDuContenant = (id) => structure.centres[arbre.centreDe(id)] || centreCourant();
+function ctx(id) {
+  const c = id ? centreDuContenant(id) : centreCourant();
+  return { etat, seuil: c.alerteJours, periodicite: c.periodicite, aujourdhui: jour() };
+}
+const nomAgent = () => (agent ? `${agent.nom}${agent.qualite ? ` (${agent.qualite})` : ''}` : '');
+
+// ---------- Utilitaires d'affichage ----------
+
+const e = (s) => String(s ?? '').replace(/[&<>"']/g, (x) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[x]));
+const pluriel = (n, mot, motPluriel) => `${n} ${n > 1 ? (motPluriel || `${mot}s`) : mot}`;
+const heure = (iso) => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+const dateHeure = (iso) => new Date(iso).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+function texteEtat(b) {
+  if (b.classe === 'vide') return 'Aucune liste';
+  if (b.complet) return b.anomalie ? 'Vérifié, avec anomalies' : 'Vérifié';
+  if (b.faits) return `${b.faits}/${b.total} vérifiés`;
+  return 'À vérifier';
+}
+
+function badges(b) {
+  const l = [];
+  if (b.manquants) l.push(`<span class="badge rouge">${pluriel(b.manquants, 'manquant')}</span>`);
+  if (b.perimes) l.push(`<span class="badge rouge">${pluriel(b.perimes, 'périmé')}</span>`);
+  if (b.proches) l.push(`<span class="badge orange">${pluriel(b.proches, 'date proche', 'dates proches')}</span>`);
+  if (b.sansDate) l.push(`<span class="badge gris">${pluriel(b.sansDate, 'date à saisir', 'dates à saisir')}</span>`);
+  return l.length ? `<span class="badges">${l.join('')}</span>` : '';
+}
+
+function carteType(c) {
+  const ex = exemplairesReels(structure.contenants, c.id);
+  const retard = c.parent ? 0 : ex.filter((x) => enRetard(structure.contenants, x)).length;
+  const nbArt = arbre.descendants(c.id).reduce((n, x) => n + aCocher(x).length, 0);
+  return `<a class="carte type" href="#inv=${c.id}">
+    <span class="carte-titre">${e(c.nom) || '<em>Sans nom</em>'} <span class="cat">Type</span></span>
+    <span class="carte-etat">${pluriel(nbArt, 'article')}${c.parent ? '' : ` · ${pluriel(ex.length, 'exemplaire')}`}</span>
+    ${retard ? `<span class="badges"><span class="badge orange">${retard} à mettre à jour</span></span>` : ''}
+  </a>`;
+}
+
+function carte(c, ctxC) {
+  if (arbre.dansUnModele(c.id)) return carteType(c);
+  const b = bilan(arbre, c.id, ctxC);
+  const pct = b.total ? Math.round((100 * b.faits) / b.total) : 0;
+  const cat = CATEGORIES[c.categorie] && c.categorie !== 'primaire' ? `<span class="cat">${e(CATEGORIES[c.categorie].nom)}</span>` : '';
+  return `<a class="carte ${b.classe}" href="#inv=${c.id}">
+    <span class="carte-titre">${e(c.nom) || '<em>Sans nom</em>'} ${cat}</span>
+    <span class="carte-etat">${texteEtat(b)}</span>
+    ${b.total ? `<span class="barre"><span style="width:${pct}%"></span></span>` : ''}
+    ${badges(b)}
+  </a>`;
+}
+
+function blocAvis() {
+  if (!avis) return '';
+  const h = `<p class="avis ${avis.type || ''}" role="status">${e(avis.texte)}</p>`;
+  avis = null;
+  return h;
+}
+
+// ---------- Rendu ----------
+
+function route() {
+  const h = decodeURIComponent(location.hash.slice(1));
+  if (h.startsWith('inv=')) return { ecran: 'inv', id: h.slice(4) };
+  if (['per', 'hist', 'reglages', 'types'].includes(h)) return { ecran: h };
+  return { ecran: 'accueil' };
+}
+
+function rendre({ garder = false } = {}) {
+  const y = window.scrollY;
+  const r = route();
+  let html;
+  if (r.ecran === 'inv') html = ecranInventaire(r.id);
+  else if (r.ecran === 'per') html = ecranPeremptions();
+  else if (r.ecran === 'hist') html = ecranHistorique();
+  else if (r.ecran === 'reglages') html = ecranReglages();
+  else if (r.ecran === 'types') html = ecranTypes();
+  else html = ecranAccueil();
+  zone.innerHTML = html;
+  majEntete();
+  if (garder) window.scrollTo(0, y);
+}
+
+function majEntete() {
+  const r = route();
+  document.getElementById('nom-centre').textContent = centreCourant().nom;
+  const bg = document.getElementById('bouton-gestion');
+  bg.hidden = !['inv', 'accueil', 'types'].includes(r.ecran);
+  bg.setAttribute('aria-pressed', String(gestion));
+  bg.textContent = gestion ? 'Terminer' : 'Modifier';
+  document.body.classList.toggle('mode-gestion', gestion);
+  const n = charger.file().length;
+  const pied = document.getElementById('etat-reseau');
+  if (!avecServeur()) {
+    pied.textContent = `Mode local · ${pluriel(n, 'saisie')} sur l'appareil`;
+    pied.title = 'Aucun serveur configuré : les saisies restent sur cet appareil.';
+  } else {
+    const der = charger.derniereSynchro();
+    pied.textContent = [navigator.onLine ? 'En ligne' : 'Hors ligne', n ? `${pluriel(n, 'saisie')} à envoyer` : 'Tout est envoyé',
+      etatSynchro.texte || (der ? `synchronisé à ${heure(der)}` : '')].filter(Boolean).join(' · ');
+    pied.title = '';
+  }
+  pied.classList.toggle('erreur', etatSynchro.erreur);
+}
+
+function blocIdentification() {
+  return `<form class="panneau identification" data-form="agent">
+    <h2>Qui fait l'inventaire ?</h2>
+    <p class="aide">Votre nom est enregistré avec chaque vérification. Il reste sur cet appareil.</p>
+    <label>Nom et prénom <input name="nom" required autocomplete="name" value="${e(agent ? agent.nom : '')}"></label>
+    <label>Qualité <select name="qualite">${QUALITES.map((q) => `<option ${agent && agent.qualite === q ? 'selected' : ''}>${q}</option>`).join('')}</select></label>
+    <button class="bouton principal">Enregistrer</button>
+  </form>`;
+}
+
+function ecranAccueil() {
+  const centre = centreCourant();
+  const c = ctx();
+  const vecteurs = arbre.vecteurs(centre.id);
+  const alertes = alertesPeremption(arbre, vecteurs, c);
+  const perimes = alertes.filter((x) => x.p.niveau === 'perime').length;
+  const centres = Object.values(structure.centres);
+  return `${blocAvis()}
+    ${agent ? '' : blocIdentification()}
+    <div class="titre-ecran">
+      <h1>Vecteurs</h1>
+      ${centres.length > 1 ? `<select data-act="centre" aria-label="Centre">${centres.map((x) => `<option value="${x.id}" ${x.id === centre.id ? 'selected' : ''}>${e(x.nom)}</option>`).join('')}</select>` : ''}
+    </div>
+    ${alertes.length ? `<a class="alerte-peremption ${perimes ? 'rouge' : 'orange'}" href="#per">
+      <strong>Péremptions</strong> : ${[perimes ? pluriel(perimes, 'article périmé', 'articles périmés') : '', alertes.length - perimes ? `${alertes.length - perimes} à moins de ${c.seuil} jours` : ''].filter(Boolean).join(', ')} ›</a>` : ''}
+    <div class="grille">${vecteurs.map((v) => carte(v, c)).join('') || '<p class="aide">Aucun vecteur dans ce centre. Appuyez sur « Modifier » pour en ajouter un.</p>'}</div>
+    ${gestion ? `<form class="panneau ajout" data-form="ajout-vecteur"><label>Nouveau vecteur <input name="nom" placeholder="ex. VLI Avignon 2" required></label><button class="bouton">Ajouter</button></form>` : ''}
+    <nav class="liens">
+      <a class="bouton" href="#per">Toutes les péremptions</a>
+      <a class="bouton" href="#types">Inventaires types</a>
+      <a class="bouton" href="#hist">Historique</a>
+      <a class="bouton" href="#reglages">Réglages</a>
+    </nav>`;
+}
+
+// ---------- Inventaire d'un contenant ----------
+
+function brouillonsDuJour() {
+  if (brouillons.jour !== jour()) brouillons = { jour: jour(), liste: {} };
+  return brouillons;
+}
+
+function brouillon(c) {
+  brouillonsDuJour();
+  if (!brouillons.liste[c.id]) {
+    const v = verifEnCours(etat.verifs[c.id], jour(), centreDuContenant(c.id).periodicite);
+    const coches = {};
+    if (v) {
+      const manquants = new Set(v.manquants.map((m) => m.id));
+      aCocher(c).forEach((a) => { if (!manquants.has(a.id)) coches[a.id] = true; });
+    }
+    brouillons.liste[c.id] = { coches, quantites: {}, dates: {}, invalides: {}, remarque: v ? v.remarque : '' };
+  }
+  return brouillons.liste[c.id];
+}
+
+const dateCourante = (c, a, b) => (b.dates[a.id] !== undefined ? b.dates[a.id] : datePeremption(etat, c.id, a.id));
+
+function trouvee(a, b) {
+  const q = b.quantites[a.id];
+  if (q === undefined || q === '') return b.coches[a.id] ? attendue(a) : 0;
+  return Number(q);
+}
+
+function texteQuantite(trouve, attendu, min) { return `${trouve}/${min ? '≥' : ''}${attendu}`; }
+
+/** Ce que la vérification en cours relève pour un article. */
+function articleDuJour(c, a, b) {
+  const att = attendue(a);
+  return {
+    id: a.id, nom: a.nom, ok: Boolean(b.coches[a.id]), ...(a.facultatif ? { facultatif: true } : {}),
+    ...(att !== null ? { attendu: att, quantite: trouvee(a, b) ?? 0, ...(a.quantiteMin ? { min: true } : {}) } : {}),
+    ...(suiviPeremption(a) ? { peremption: dateCourante(c, a, b) } : {}),
+  };
+}
+const libelleManquant = (a) => (a.ok && a.attendu !== undefined ? `${a.nom} (${texteQuantite(a.quantite, a.attendu, a.min)})` : a.nom);
+
+function ligneArticle(c, a, b, seuil) {
+  if (a.separateur) return `<li class="sep">${e(a.nom)}</li>`;
+  const att = attendue(a);
+  const coche = Boolean(b.coches[a.id]);
+  const art = articleDuJour(c, a, b);
+  const incomplet = coche && articleIncomplet(art);
+  let per = '';
+  if (suiviPeremption(a)) {
+    const d = dateCourante(c, a, b);
+    const p = b.invalides[a.id] ? { niveau: 'invalide', texte: 'Date non reconnue' } : etatPeremption(d, seuil);
+    per = `<span class="per ${p.niveau}">
+      <input class="champ-date" inputmode="numeric" placeholder="MM/AA" aria-label="Péremption de ${e(a.nom)}" data-act="date" data-art="${a.id}" value="${e(b.invalides[a.id] ? b.dates['_saisie_' + a.id] || '' : afficherDate(d))}">
+      <span class="per-txt">${e(p.texte)}</span></span>`;
+  }
+  const qte = att !== null && att !== 1
+    ? `<input class="champ-qte" type="number" min="0" inputmode="numeric" placeholder="${att}" aria-label="Quantité trouvée de ${e(a.nom)}" data-act="qte" data-art="${a.id}" value="${e(b.quantites[a.id] ?? '')}">`
+    : '';
+  return `<li class="art ${coche ? 'coche' : ''} ${incomplet ? 'ecart' : ''}" data-ligne="${a.id}">
+    <label class="case"><input type="checkbox" data-act="coche" data-art="${a.id}" ${coche ? 'checked' : ''}>
+      <span class="nom">${e(a.nom)}${att !== null ? ` <span class="attendu">× ${a.quantiteMin ? '≥ ' : ''}${e(a.quantite)}</span>` : ''}${a.facultatif ? ' <span class="fac">facultatif</span>' : ''}</span></label>
+    <span class="saisies">${qte}${per}</span>
+    ${a.commentaire ? `<span class="commentaire">${e(a.commentaire)}</span>` : ''}
+  </li>`;
+}
+
+function ligneEdition(a, i, n) {
+  const fleches = `<button type="button" class="mini" data-act="art-monter" data-art="${a.id}" ${i === 0 ? 'disabled' : ''} aria-label="Monter">↑</button>
+    <button type="button" class="mini" data-act="art-descendre" data-art="${a.id}" ${i === n - 1 ? 'disabled' : ''} aria-label="Descendre">↓</button>
+    <button type="button" class="mini danger" data-act="art-suppr" data-art="${a.id}" aria-label="Supprimer">✕</button>`;
+  if (a.separateur) {
+    return `<li class="edition sep-edition"><input data-act="art-nom" data-art="${a.id}" value="${e(a.nom)}" aria-label="Intertitre" placeholder="Intertitre"><span class="outils">${fleches}</span></li>`;
+  }
+  return `<li class="edition">
+    <input class="ed-nom" data-act="art-nom" data-art="${a.id}" value="${e(a.nom)}" aria-label="Article" placeholder="Article">
+    <input class="ed-qte" data-act="art-qte" data-art="${a.id}" value="${e(a.quantite)}" aria-label="Quantité" placeholder="Qté">
+    <span class="options">
+      <label><input type="checkbox" data-act="art-per" data-art="${a.id}" ${a.peremption ? 'checked' : ''}> Péremption</label>
+      <label><input type="checkbox" data-act="art-min" data-art="${a.id}" ${a.quantiteMin ? 'checked' : ''}> Minimum</label>
+      <label><input type="checkbox" data-act="art-fac" data-art="${a.id}" ${a.facultatif ? 'checked' : ''}> Facultatif</label>
+    </span>
+    <span class="outils">${fleches}</span>
+  </li>`;
+}
+
+function outilsContenant(c) {
+  const parentsPossibles = Object.values(structure.contenants)
+    .filter((x) => !x.supprime && !arbre.creeraitCycle(c.id, x.id) && x.id !== c.parent)
+    .map((x) => ({ id: x.id, nom: arbre.cheminNoms(x.id) }))
+    .sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+  const freres = arbre.enfants(c.parent);
+  const i = freres.findIndex((x) => x.id === c.id);
+  const estVecteur = !c.parent && !c.modele;
+  return `<section class="panneau gestion">
+    <h2>Modifier ce contenant</h2>
+    <label>Nom <input data-act="c-nom" value="${e(c.nom)}"></label>
+    ${estVecteur ? `<label>Centre <select data-act="c-centre">${Object.values(structure.centres).map((x) => `<option value="${x.id}" ${x.id === c.centre ? 'selected' : ''}>${e(x.nom)}</option>`).join('')}</select></label>`
+    : c.modele ? '' : `<label>Type <select data-act="c-cat">
+      <option value="" ${!c.categorie ? 'selected' : ''}>Poche, compartiment</option>
+      <option value="immobile" ${c.categorie === 'immobile' ? 'selected' : ''}>Fixe (coffre, tiroir, placard)</option>
+      <option value="mobile" ${c.categorie === 'mobile' ? 'selected' : ''}>Mobile (sac, ampoulier)</option></select></label>
+    <label>Déplacer dans <select data-act="c-parent"><option value="">— garder ici —</option>${parentsPossibles.map((x) => `<option value="${x.id}">${e(x.nom)}</option>`).join('')}</select></label>`}
+    <div class="actions">
+      <button type="button" class="bouton" data-act="c-monter" ${i <= 0 ? 'disabled' : ''}>Monter</button>
+      <button type="button" class="bouton" data-act="c-descendre" ${i < 0 || i >= freres.length - 1 ? 'disabled' : ''}>Descendre</button>
+      <button type="button" class="bouton danger" data-act="c-suppr">${confirmer === `suppr-${c.id}` ? 'Confirmer la suppression' : 'Supprimer'}</button>
+    </div>
+    <form class="ajout" data-form="ajout-enfant"><label>Ajouter un sous-contenant <input name="nom" placeholder="ex. Poche perfusion" required></label><button class="bouton">Ajouter</button></form>
+    ${typesPossibles(c).length ? `<form class="ajout" data-form="ajout-exemplaire">
+      <label>Ranger ici un exemplaire d'un type <select name="type">${typesPossibles(c).map((x) => `<option value="${x.id}">${e(x.nom)}</option>`).join('')}</select></label>
+      <label>Nom <input name="nom" placeholder="ex. Sac ISP n°2" required></label><button class="bouton">Ajouter</button></form>` : ''}
+    ${blocExemplaireGestion(c)}
+  </section>`;
+}
+
+// ---------- Inventaires types ----------
+
+/** Types qu'on peut ranger dans `c` (pas un type qui contient déjà `c` : ce serait une boucle). */
+function typesPossibles(c) {
+  const dejaAuDessus = new Set(arbre.chemin(c.id).map((x) => x.id));
+  return arbre.types().filter((x) => !dejaAuDessus.has(x.id));
+}
+
+function blocType(c) {
+  const t = structure.contenants;
+  const racine = !c.parent;
+  if (!racine) return '<p class="bandeau type">Partie d\'un inventaire type : elle ne se vérifie pas. Les changements faits ici partent dans les exemplaires quand on répercute le type.</p>';
+  const ex = exemplairesReels(t, c.id);
+  const retard = ex.filter((x) => enRetard(t, x));
+  return `<section class="bandeau type">
+    <p><strong>Inventaire type</strong> (tronc commun) : il ne se vérifie pas. Ses exemplaires en sont des copies, chacune avec ses éventuelles adaptations locales.</p>
+    ${ex.length ? `<ul class="exemplaires">${ex.map((x) => {
+    const adapte = arbre.descendants(x.id).some((d) => personnalisations(t, d).length);
+    return `<li><a href="#inv=${x.id}">${e(arbre.cheminNoms(x.id))}</a>${enRetard(t, x) ? ' <span class="badge orange">à mettre à jour</span>' : ''}${adapte ? ' <span class="badge gris">adapté localement</span>' : ''}</li>`;
+  }).join('')}</ul>` : '<p class="aide">Aucun exemplaire pour l\'instant. Ouvrez un vecteur, appuyez sur « Modifier », puis « Ranger ici un exemplaire d\'un type ».</p>'}
+    ${ex.length ? `<button type="button" class="bouton ${retard.length ? 'principal' : ''}" data-act="repercuter">Répercuter sur ${pluriel(ex.length, 'exemplaire')}${retard.length ? ` (${retard.length} à mettre à jour)` : ''}</button>
+      <p class="aide">Les évolutions du type sont recopiées. Ce qui a été adapté localement dans un exemplaire est conservé.</p>` : ''}
+  </section>`;
+}
+
+function blocExemplaire(c) {
+  const t = structure.contenants;
+  const racineEx = racineExemplaire(t, c.id);
+  if (!racineEx) return '';
+  const pers = personnalisations(t, c);
+  const type = arbre.contenant(racineEx.source);
+  if (racineEx.id !== c.id && !pers.length) return '';
+  return `<p class="bandeau exemplaire">${racineEx.id === c.id ? `Exemplaire de <a href="#inv=${type.id}">${e(type.nom)}</a>.` : ''}
+    ${pers.length ? ` Adapté ici : ${pers.map((k) => LIBELLES[k]).join(', ')}.` : ''}
+    ${racineEx.id === c.id && enRetard(t, c) ? ' <strong>Le type a changé depuis : à mettre à jour.</strong>' : ''}</p>`;
+}
+
+function blocExemplaireGestion(c) {
+  const t = structure.contenants;
+  if (!c.source || !racineExemplaire(t, c.id)) return '';
+  const adapte = arbre.descendants(c.id).some((d) => personnalisations(t, d).length);
+  return `<div class="actions">
+    ${racineExemplaire(t, c.id).id === c.id ? '<button type="button" class="bouton" data-act="maj-exemplaire">Mettre à jour depuis le type</button>' : ''}
+    ${adapte ? `<button type="button" class="bouton danger" data-act="revenir-type">${confirmer === `revenir-${c.id}` ? 'Confirmer : effacer les adaptations' : 'Revenir au type'}</button>` : ''}
+  </div>`;
+}
+
+/** Applique une opération sur la table des contenants et enregistre ceux qui ont changé. */
+function appliquer(operation) {
+  const t = structure.contenants;
+  const avant = Object.fromEntries(Object.entries(t).map(([id, c]) => [id, canonique(c)]));
+  const resultat = operation(t);
+  Object.values(t).forEach((c) => { if (avant[c.id] !== canonique(c)) enregistrer(c, false); });
+  reconstruire();
+  return resultat;
+}
+
+function ecranTypes() {
+  const types = arbre.types();
+  return `${blocAvis()}<nav class="fil"><a href="#">Accueil</a></nav>
+    <div class="titre-ecran"><h1>Inventaires types</h1></div>
+    <p class="aide">Le tronc commun des sacs et ampouliers, commun à tous les centres. Chaque sac réel en est un exemplaire, qui peut avoir des adaptations locales.</p>
+    <div class="grille">${types.map((x) => carteType(x)).join('') || '<p class="aide">Aucun type. Appuyez sur « Modifier » pour en créer un.</p>'}</div>
+    ${gestion ? '<form class="panneau ajout" data-form="ajout-type"><label>Nouvel inventaire type <input name="nom" placeholder="ex. Sac ISP (type)" required></label><button class="bouton">Créer</button></form>' : ''}`;
+}
+
+function ecranInventaire(id) {
+  const c = arbre.contenant(id);
+  if (!c) return `<p class="avis erreur">Ce contenant n'existe pas ou a été supprimé.</p><a class="bouton" href="#">Retour à l'accueil</a>`;
+  if (c.centre && c.centre !== prefs.centre && structure.centres[c.centre]) { prefs.centre = c.centre; sauver.prefs(prefs); }
+  const cx = ctx(c.id);
+  const b = bilan(arbre, c.id, cx);
+  const chemin = arbre.chemin(c.id);
+  const estType = arbre.dansUnModele(c.id);
+  const fil = `<nav class="fil" aria-label="Chemin"><a href="#">Accueil</a>${estType ? ' › <a href="#types">Types</a>' : ''}${chemin.slice(0, -1).map((x) => ` › <a href="#inv=${x.id}">${e(x.nom)}</a>`).join('')}</nav>`;
+  const enfants = arbre.enfants(c.id);
+  const articles = aCocher(c);
+  const br = brouillon(c);
+  const v = verifEnCours(etat.verifs[c.id], jour(), cx.periodicite);
+  const nbPer = articles.filter(suiviPeremption).length;
+
+  let liste = '';
+  if (gestion) {
+    liste = `<section class="panneau">
+      <h2>Liste du contenant</h2>
+      <ul class="liste">${c.articles.map((a, i) => ligneEdition(a, i, c.articles.length)).join('')}</ul>
+      <div class="actions"><button type="button" class="bouton" data-act="art-ajout">+ Article</button><button type="button" class="bouton" data-act="art-sep">+ Intertitre</button></div>
+    </section>`;
+  } else if (estType && articles.length) {
+    liste = `<section class="panneau"><h2>Liste du type</h2><ul class="liste">${c.articles.map((a) => (a.separateur ? `<li class="sep">${e(a.nom)}</li>`
+      : `<li class="art"><span class="nom">${e(a.nom)} <span class="attendu">× ${a.quantiteMin ? '≥ ' : ''}${e(a.quantite)}</span>${a.peremption ? ' <span class="fac">péremption</span>' : ''}${a.facultatif ? ' <span class="fac">facultatif</span>' : ''}</span></li>`)).join('')}</ul></section>`;
+  } else if (articles.length) {
+    const faits = articles.filter((a) => br.coches[a.id]).length;
+    liste = `<section class="panneau verification">
+      <div class="entete-liste"><h2>À vérifier ici</h2><span class="compteur" id="compteur">${faits}/${articles.length}</span></div>
+      ${v ? `<p class="deja">Vérifié ${cx.periodicite === 1 ? 'aujourd\'hui' : `le ${new Date(v.date).toLocaleDateString('fr-FR')}`} à ${heure(v.date)} par ${e(v.agent)}${v.manquants.length ? ` · ${pluriel(v.manquants.length, 'manquant')}` : ''}. Vous pouvez refaire la vérification.</p>` : ''}
+      ${nbPer ? '<p class="aide">Dates : tapez « 0327 » pour 03/2027 (valable jusqu\'à la fin du mois) ou « 150327 » pour le 15/03/2027.</p>' : ''}
+      <ul class="liste">${c.articles.map((a) => ligneArticle(c, a, br, cx.seuil)).join('')}</ul>
+      <label class="remarque">Remarque <textarea data-act="remarque" rows="2" placeholder="Facultatif">${e(br.remarque)}</textarea></label>
+      <button type="button" class="bouton principal large" data-act="valider">${confirmer === `valider-${c.id}` ? 'Valider quand même' : `Valider « ${e(c.nom)} »`}</button>
+    </section>`;
+  }
+
+  return `${fil}${blocAvis()}
+    <div class="titre-ecran"><h1>${e(c.nom) || 'Sans nom'}</h1>${c.categorie && c.categorie !== 'primaire' ? `<span class="cat">${e(CATEGORIES[c.categorie].nom)}</span>` : ''}</div>
+    ${b.total ? `<div class="resume ${b.classe}"><span>${texteEtat(b)}</span>${enfants.length ? `<span class="barre"><span style="width:${Math.round((100 * b.faits) / b.total)}%"></span></span>` : ''}${badges(b)}
+      ${b.listeManquants.length ? `<details><summary>Voir les manquants</summary><ul>${b.listeManquants.map((m) => `<li>${e(m.nom)} <a href="#inv=${m.ou}">${e(arbre.cheminNoms(m.ou))}</a></li>`).join('')}</ul></details>` : ''}
+      ${b.remarques.length ? `<details><summary>${pluriel(b.remarques.length, 'remarque')}</summary><ul>${b.remarques.map((r) => `<li>« ${e(r.texte)} » (${e(r.agent)}, <a href="#inv=${r.ou}">${e(arbre.cheminNoms(r.ou))}</a>)</li>`).join('')}</ul></details>` : ''}
+    </div>` : ''}
+    ${estType ? blocType(c) : blocExemplaire(c)}
+    ${gestion ? outilsContenant(c) : ''}
+    ${enfants.length ? `<div class="grille">${enfants.map((x) => carte(x, cx)).join('')}</div>` : ''}
+    ${liste}
+    ${!enfants.length && !articles.length && !gestion ? '<p class="aide">Ce contenant est vide. Appuyez sur « Modifier » pour ajouter des sous-contenants ou une liste.</p>' : ''}`;
+}
+
+function majLigne(c, a) {
+  const li = zone.querySelector(`[data-ligne="${a.id}"]`);
+  if (!li) return;
+  const br = brouillon(c);
+  const coche = Boolean(br.coches[a.id]);
+  li.classList.toggle('coche', coche);
+  li.classList.toggle('ecart', coche && articleIncomplet(articleDuJour(c, a, br)));
+  const cb = li.querySelector('[data-act="coche"]');
+  if (cb) cb.checked = coche;
+  const cpt = document.getElementById('compteur');
+  if (cpt) cpt.textContent = `${aCocher(c).filter((x) => br.coches[x.id]).length}/${aCocher(c).length}`;
+}
+
+function valider(c) {
+  if (!agent) { avis = { texte: 'Indiquez d\'abord votre nom (en haut de l\'accueil ou dans Réglages).', type: 'erreur' }; location.hash = '#'; return; }
+  const b = brouillon(c);
+  if (aCocher(c).some((a) => b.invalides[a.id])) {
+    avis = { texte: 'Une date de péremption n\'est pas reconnue : corrigez-la (ex. 03/2027 ou 15/03/2027).', type: 'erreur' };
+    rendre({ garder: true }); return;
+  }
+  const articles = aCocher(c).map((a) => articleDuJour(c, a, b));
+  const manquants = articles.filter(articleIncomplet);
+  if (manquants.length && confirmer !== `valider-${c.id}`) {
+    confirmer = `valider-${c.id}`;
+    avis = { texte: `Sera noté manquant ou en écart : ${manquants.map(libelleManquant).join(' ; ')}. Corrigez, ou appuyez de nouveau pour valider quand même.`, type: 'erreur' };
+    rendre({ garder: true });
+    zone.querySelector('.avis')?.scrollIntoView({ block: 'center' });
+    return;
+  }
+  const maintenant = new Date().toISOString();
+  const chemin = arbre.cheminNoms(c.id, ' > ');
+  const saisie = { action: 'verifierInventaire', contenant: c.id, centre: arbre.centreDe(c.id), agent: nomAgent(), detail: { chemin, articles, remarque: b.remarque.trim() } };
+  if (!mettreEnFile(saisie)) { avis = { texte: 'Non enregistré : la mémoire de l\'appareil est pleine.', type: 'erreur' }; rendre({ garder: true }); return; }
+  const verif = { date: maintenant, agent: nomAgent(), manquants: manquants.map((a) => ({ id: a.id, nom: libelleManquant(a) })), remarque: b.remarque.trim() };
+  etat.verifs[c.id] = verif;
+  articles.filter((a) => a.peremption !== undefined).forEach((a) => {
+    const cle = `${c.id}/${a.id}`;
+    if ((etat.peremptions[cle] || {}).date !== a.peremption || !etat.peremptions[cle]) etat.peremptions[cle] = { date: a.peremption, maj: maintenant, agent: nomAgent() };
+  });
+  etat.historique.unshift({ id: nouvelId(), contenant: c.id, centre: arbre.centreDe(c.id), chemin, ...verif, nbArticles: articles.length });
+  etat.historique = etat.historique.slice(0, 3000);
+  delete brouillons.liste[c.id];
+  sauver.etat(etat); sauver.brouillons(brouillons);
+  confirmer = '';
+  avis = { texte: `« ${c.nom} » vérifié${manquants.length ? ` : ${pluriel(manquants.length, 'manquant')}` : ''}.`, type: manquants.length ? 'attention' : 'ok' };
+  const cible = apresValidation(arbre, c, ctx(c.id));
+  if (cible === c.id) rendre(); else location.hash = `#inv=${cible}`;
+}
+
+// ---------- Gestion de la structure ----------
+
+function enregistrer(c, rendu = true) {
+  c.maj = new Date().toISOString();
+  structure.contenants[c.id] = normaliser(c);
+  sauver.structure(structure);
+  mettreEnFile({ action: 'enregistrerContenant', contenant: structure.contenants[c.id] });
+  reconstruire();
+  if (rendu) rendre({ garder: true });
+}
+
+function deplacerDansListe(liste, i, sens) {
+  const j = i + sens;
+  if (i < 0 || j < 0 || j >= liste.length) return false;
+  [liste[i], liste[j]] = [liste[j], liste[i]];
+  return true;
+}
+
+function changerOrdre(c, sens) {
+  const freres = [...arbre.enfants(c.parent)];
+  if (!deplacerDansListe(freres, freres.findIndex((x) => x.id === c.id), sens)) return;
+  freres.forEach((x, k) => { if (x.ordre !== k) { x.ordre = k; enregistrer(x, false); } });
+  rendre({ garder: true });
+}
+
+function ajouterContenant(parent, nom) {
+  const id = nouvelId();
+  const freres = arbre.enfants(parent);
+  const c = { id, parent, nom, ordre: freres.length ? Math.max(...freres.map((x) => x.ordre)) + 1 : 0, articles: [],
+    categorie: parent ? '' : 'primaire', ...(parent ? {} : { centre: prefs.centre }) };
+  enregistrer(c, false);
+  return id;
+}
+
+// ---------- Péremptions (vue transversale) ----------
+
+function majPeremption(idC, idA, saisie) {
+  const d = analyserDate(saisie);
+  if (d === null) { avis = { texte: `Date non reconnue : « ${saisie} ». Exemple : 03/2027 ou 15/03/2027.`, type: 'erreur' }; rendre({ garder: true }); return; }
+  const c = arbre.contenant(idC);
+  const a = c && c.articles.find((x) => x.id === idA);
+  if (!a) return;
+  etat.peremptions[`${idC}/${idA}`] = { date: d, maj: new Date().toISOString(), agent: nomAgent() };
+  sauver.etat(etat);
+  mettreEnFile({ action: 'majPeremption', contenant: idC, article: idA, agent: nomAgent(), detail: { nom: a.nom, peremption: d } });
+  avis = { texte: `${a.nom} (${arbre.cheminNoms(idC)}) : ${d ? `nouvelle date ${afficherDate(d)}` : 'date effacée'}.`, type: 'ok' };
+  rendre({ garder: true });
+}
+
+function ecranPeremptions() {
+  const centre = centreCourant();
+  const c = ctx();
+  const vecteurs = arbre.vecteurs(centre.id);
+  const alertes = alertesPeremption(arbre, vecteurs, c);
+  const sansDate = [];
+  vecteurs.forEach((v) => arbre.descendants(v.id).forEach((x) => aCocher(x).filter(suiviPeremption).forEach((a) => {
+    if (!datePeremption(etat, x.id, a.id)) sansDate.push({ c: x, a });
+  })));
+  // Regroupement par produit, pour préparer une commande à la pharmacie (vue absente de MySMUR).
+  const groupes = new Map();
+  alertes.forEach((x) => {
+    const cle = x.a.nom.trim().toLowerCase();
+    if (!groupes.has(cle)) groupes.set(cle, { nom: x.a.nom, lignes: [], quantite: 0 });
+    const g = groupes.get(cle);
+    g.lignes.push(x);
+    g.quantite += attendue(x.a) || 0;
+  });
+  const ligne = (x) => `<li class="${x.p.niveau}">
+      <a href="#inv=${x.c.id}">${e(arbre.cheminNoms(x.c.id))}</a>
+      <span class="per-date">${e(afficherDate(x.date))} · ${e(x.p.texte)}</span>
+      <form class="remplacer" data-form="majper" data-c="${x.c.id}" data-a="${x.a.id}">
+        <input name="date" inputmode="numeric" placeholder="Nouvelle date" aria-label="Nouvelle date pour ${e(x.a.nom)}"><button class="bouton petit">Remplacé</button></form>
+    </li>`;
+  return `${blocAvis()}<nav class="fil"><a href="#">Accueil</a></nav>
+    <div class="titre-ecran"><h1>Péremptions</h1><button type="button" class="bouton petit" data-act="imprimer">Imprimer</button></div>
+    <p class="aide">${e(centre.nom)} · alerte ${c.seuil} jours avant la date · ${pluriel(alertes.length, 'article')} à remplacer, regroupés par produit pour la commande.</p>
+    ${groupes.size ? [...groupes.values()].map((g) => `<section class="panneau groupe-per">
+      <h2>${e(g.nom)} <span class="aide">${g.quantite ? `${g.quantite} à commander` : ''}</span></h2>
+      <ul class="liste-per">${g.lignes.map(ligne).join('')}</ul></section>`).join('') : '<p class="avis ok">Rien de périmé ni de proche.</p>'}
+    ${sansDate.length ? `<details class="panneau"><summary>${pluriel(sansDate.length, 'date à saisir', 'dates à saisir')}</summary>
+      <ul class="liste-per">${sansDate.map((x) => `<li class="sans-date"><strong>${e(x.a.nom)}</strong> <a href="#inv=${x.c.id}">${e(arbre.cheminNoms(x.c.id))}</a>
+        <form class="remplacer" data-form="majper" data-c="${x.c.id}" data-a="${x.a.id}"><input name="date" inputmode="numeric" placeholder="MM/AA" aria-label="Date pour ${e(x.a.nom)}"><button class="bouton petit">Enregistrer</button></form></li>`).join('')}</ul></details>` : ''}`;
+}
+
+// ---------- Historique ----------
+
+function ecranHistorique() {
+  const centre = centreCourant();
+  const lignes = etat.historique.filter((h) => !h.centre || h.centre === centre.id).slice(0, 300);
+  return `<nav class="fil"><a href="#">Accueil</a></nav><div class="titre-ecran"><h1>Historique</h1></div>
+    <p class="aide">Vérifications enregistrées sur cet appareil (${e(centre.nom)}).</p>
+    ${lignes.length ? `<ul class="historique">${lignes.map((h) => `<li class="${h.manquants.length ? 'anomalie' : ''}">
+      <span class="h-date">${dateHeure(h.date)}</span>
+      <a href="#inv=${h.contenant}">${e(h.chemin.replace(/ > /g, ' › '))}</a>
+      <span class="h-agent">${e(h.agent)}</span>
+      ${h.manquants.length ? `<details><summary>${pluriel(h.manquants.length, 'manquant')}</summary><ul>${h.manquants.map((m) => `<li>${e(m.nom)}</li>`).join('')}</ul></details>` : '<span class="h-ok">Complet</span>'}
+      ${h.remarque ? `<span class="h-rem">« ${e(h.remarque)} »</span>` : ''}
+    </li>`).join('')}</ul>` : '<p class="aide">Aucune vérification pour l\'instant.</p>'}`;
+}
+
+// ---------- Réglages ----------
+
+function ecranReglages() {
+  const centre = centreCourant();
+  const file = charger.file();
+  return `${blocAvis()}<nav class="fil"><a href="#">Accueil</a></nav><div class="titre-ecran"><h1>Réglages</h1></div>
+    ${blocIdentification()}
+    <section class="panneau">
+      <h2>Centre</h2>
+      <label>Centre affiché <select data-act="centre">${Object.values(structure.centres).map((x) => `<option value="${x.id}" ${x.id === centre.id ? 'selected' : ''}>${e(x.nom)}</option>`).join('')}</select></label>
+      <label>Nom du centre <input data-act="centre-nom" value="${e(centre.nom)}"></label>
+      <label>Alerte de péremption (jours avant la date) <input type="number" min="1" max="365" inputmode="numeric" class="court" data-act="centre-seuil" value="${centre.alerteJours}"></label>
+      <label>Une vérification reste valable (jours) <input type="number" min="1" max="90" inputmode="numeric" class="court" data-act="centre-periodicite" value="${centre.periodicite}"></label>
+      <p class="aide">1 = l'inventaire repart de zéro chaque jour (comme MySMUR). 7 = une vérification compte pendant une semaine.</p>
+      <form class="ajout" data-form="ajout-centre"><label>Ajouter un centre <input name="nom" placeholder="ex. CS Carpentras" required></label><button class="bouton">Ajouter</button></form>
+    </section>
+    <section class="panneau">
+      <h2>Données de l'appareil</h2>
+      <p class="aide">${avecServeur() ? `Branché sur le serveur (Google Sheet). ${pluriel(file.length, 'saisie')} en attente d'envoi.` : `Aucun serveur branché : tout reste sur cet appareil. ${pluriel(file.length, 'saisie')} en file d'attente.`}</p>
+      ${avecServeur() ? '<button type="button" class="bouton" data-act="synchro">Synchroniser maintenant</button>' : ''}
+      <div class="actions">
+        <button type="button" class="bouton" data-act="exporter">Exporter une sauvegarde</button>
+        <label class="bouton">Importer une sauvegarde<input type="file" accept="application/json,.json" data-act="importer" hidden></label>
+        <button type="button" class="bouton danger" data-act="demo">${confirmer === 'demo' ? (avecServeur() ? 'Confirmer : envoyer la démo au serveur' : 'Confirmer : tout remplacer') : 'Charger la démonstration'}</button>
+      </div>
+    </section>
+    <p class="aide">Check-list SDS84 · version ${VERSION}</p>`;
+}
+
+// ---------- Événements ----------
+
+function contenantCourant() { const r = route(); return r.ecran === 'inv' ? arbre.contenant(r.id) : null; }
+
+function surClic(ev) {
+  const cible = ev.target.closest('[data-act]');
+  if (!cible || cible.tagName === 'INPUT' || cible.tagName === 'SELECT' || cible.tagName === 'TEXTAREA') return;
+  const act = cible.dataset.act;
+  const c = contenantCourant();
+  const idA = cible.dataset.art;
+  if (act === 'valider' && c) return valider(c);
+  if (act === 'imprimer') return window.print();
+  if (act === 'exporter') return telecharger();
+  if (act === 'synchro') { lancerSynchro(); return; }
+  if (act === 'demo') {
+    if (confirmer !== 'demo') { confirmer = 'demo'; rendre({ garder: true }); return; }
+    toutEffacer(); confirmer = '';
+    const agentGarde = agent; const d = donneesDemo();
+    structure = normaliserStructure(d.structure); etat = d.etat; brouillons = { jour: '', liste: {} };
+    prefs = { centre: 'avignon' };
+    sauver.structure(structure); sauver.etat(etat); sauver.prefs(prefs); if (agentGarde) { agent = agentGarde; sauver.agent(agentGarde); }
+    if (avecServeur()) { mettreToutEnFile(structure, etat); lancerSynchro(); }
+    reconstruire(); avis = { texte: avecServeur() ? 'Démonstration chargée et envoyée au serveur.' : 'Données de démonstration rechargées.', type: 'ok' }; location.hash = '#'; rendre(); return;
+  }
+  if (!c) return;
+  if (act === 'repercuter') {
+    const r = appliquer((t) => repercuterEnChaine(t, t[c.id]));
+    avis = { texte: `Répercuté : ${pluriel(r.modifies, 'changement')}${r.conserves ? `, ${pluriel(r.conserves, 'adaptation locale conservée', 'adaptations locales conservées')}` : ''}.`, type: 'ok' };
+    rendre({ garder: true }); return;
+  }
+  if (act === 'maj-exemplaire') {
+    const r = appliquer((t) => repercuter(t, t[c.id], t[c.source], false, true));
+    avis = { texte: r.modifies ? `Mis à jour depuis le type${r.conserves ? `, ${pluriel(r.conserves, 'adaptation locale conservée', 'adaptations locales conservées')}` : ''}.` : 'Déjà à jour.', type: 'ok' };
+    rendre({ garder: true }); return;
+  }
+  if (act === 'revenir-type') {
+    if (confirmer !== `revenir-${c.id}`) { confirmer = `revenir-${c.id}`; rendre({ garder: true }); return; }
+    confirmer = '';
+    appliquer((t) => repercuter(t, t[c.id], t[c.source], true, racineExemplaire(t, c.id).id === c.id));
+    avis = { texte: 'Adaptations locales effacées : le contenant est revenu au type.', type: 'ok' };
+    rendre({ garder: true }); return;
+  }
+  if (act === 'c-monter') return changerOrdre(c, -1);
+  if (act === 'c-descendre') return changerOrdre(c, 1);
+  if (act === 'c-suppr') {
+    if (confirmer !== `suppr-${c.id}`) { confirmer = `suppr-${c.id}`; rendre({ garder: true }); return; }
+    confirmer = '';
+    const parent = c.parent;
+    arbre.descendants(c.id).forEach((x) => { x.supprime = true; enregistrer(x, false); });
+    avis = { texte: `« ${c.nom} » supprimé.`, type: 'ok' };
+    location.hash = parent ? `#inv=${parent}` : '#';
+    return;
+  }
+  if (act === 'art-ajout' || act === 'art-sep') {
+    c.articles.push(act === 'art-sep' ? { id: nouvelId(), nom: '', separateur: true } : { id: nouvelId(), nom: '', quantite: '1', peremption: false });
+    enregistrer(c);
+    const champs = zone.querySelectorAll('[data-act="art-nom"]');
+    champs[champs.length - 1]?.focus();
+    return;
+  }
+  const i = c.articles.findIndex((a) => a.id === idA);
+  if (act === 'art-monter' && deplacerDansListe(c.articles, i, -1)) return enregistrer(c);
+  if (act === 'art-descendre' && deplacerDansListe(c.articles, i, 1)) return enregistrer(c);
+  if (act === 'art-suppr' && i >= 0) { c.articles.splice(i, 1); enregistrer(c); }
+}
+
+function surChangement(ev) {
+  const t = ev.target;
+  const act = t.dataset.act;
+  if (!act) return;
+  if (act === 'centre') { prefs.centre = t.value; sauver.prefs(prefs); rendre(); return; }
+  if (act === 'importer') return lireSauvegarde(t.files[0]);
+  if (act.startsWith('centre-')) {
+    const centre = structure.centres[prefs.centre];
+    if (!centre) return;
+    if (act === 'centre-nom' && t.value.trim()) centre.nom = t.value.trim();
+    if (act === 'centre-seuil') centre.alerteJours = Number(t.value);
+    if (act === 'centre-periodicite') centre.periodicite = Number(t.value);
+    structure.centres[centre.id] = normaliserCentre(centre);
+    sauver.structure(structure);
+    mettreEnFile({ action: 'enregistrerCentre', centre: structure.centres[centre.id] });
+    avis = { texte: 'Réglage enregistré.', type: 'ok' };
+    rendre({ garder: true });
+    return;
+  }
+  const c = contenantCourant();
+  if (!c) return;
+  const idA = t.dataset.art;
+  const a = c.articles.find((x) => x.id === idA);
+  const br = brouillon(c);
+  // Saisie de la vérification : on ne redessine que la ligne, pour garder le fil de la saisie.
+  if (act === 'coche') { br.coches[idA] = t.checked; if (!t.checked) delete br.quantites[idA]; }
+  else if (act === 'qte') { br.quantites[idA] = t.value === '' ? '' : Math.max(0, Number(t.value)); if (t.value !== '') br.coches[idA] = true; }
+  else if (act === 'date') {
+    const d = analyserDate(t.value);
+    const span = t.closest('.per');
+    if (d === null) { br.invalides[idA] = true; br.dates[`_saisie_${idA}`] = t.value; } else {
+      delete br.invalides[idA]; delete br.dates[`_saisie_${idA}`]; br.dates[idA] = d; t.value = afficherDate(d);
+    }
+    const p = d === null ? { niveau: 'invalide', texte: 'Date non reconnue' } : etatPeremption(d, centreDuContenant(c.id).alerteJours);
+    span.className = `per ${p.niveau}`;
+    span.querySelector('.per-txt').textContent = p.texte;
+  } else if (act === 'remarque') br.remarque = t.value;
+  if (['coche', 'qte', 'date', 'remarque'].includes(act)) {
+    confirmer = '';
+    const bouton = zone.querySelector('[data-act="valider"]');
+    if (bouton) bouton.textContent = `Valider « ${c.nom} »`;
+    sauver.brouillons(brouillons);
+    if (a) majLigne(c, a);
+    return;
+  }
+  // Gestion
+  if (act === 'c-nom') { c.nom = t.value.trim(); enregistrer(c, false); return; }
+  if (act === 'c-cat') { c.categorie = t.value; enregistrer(c, false); return; }
+  if (act === 'c-centre') { c.centre = t.value; enregistrer(c); return; }
+  if (act === 'c-parent' && t.value) {
+    if (arbre.creeraitCycle(c.id, t.value)) return;
+    c.parent = t.value; c.ordre = arbre.enfants(t.value).length; enregistrer(c);
+    avis = { texte: `Déplacé dans ${arbre.cheminNoms(t.value)}.`, type: 'ok' }; rendre({ garder: true }); return;
+  }
+  if (!a) return;
+  if (act === 'art-nom') a.nom = t.value.trim();
+  if (act === 'art-qte') a.quantite = t.value.trim();
+  if (act === 'art-per') a.peremption = t.checked;
+  if (act === 'art-min') { if (t.checked) a.quantiteMin = true; else delete a.quantiteMin; }
+  if (act === 'art-fac') { if (t.checked) a.facultatif = true; else delete a.facultatif; }
+  enregistrer(c, false);
+}
+
+function surEnvoi(ev) {
+  ev.preventDefault();
+  const f = ev.target;
+  const donnees = Object.fromEntries(new FormData(f));
+  const nom = String(donnees.nom || '').trim();
+  switch (f.dataset.form) {
+    case 'agent':
+      if (!nom) return;
+      agent = { nom, qualite: donnees.qualite || '' }; sauver.agent(agent);
+      avis = { texte: `Bonjour ${nom}.`, type: 'ok' }; rendre(); break;
+    case 'ajout-vecteur': {
+      if (!nom) return;
+      const id = ajouterContenant('', nom); location.hash = `#inv=${id}`; break;
+    }
+    case 'ajout-exemplaire': {
+      const c = contenantCourant();
+      const type = arbre.contenant(donnees.type);
+      if (!c || !nom || !type || !typesPossibles(c).some((x) => x.id === type.id)) return;
+      const ex = appliquer((t) => {
+        const freres = arbre.enfants(c.id);
+        const x = copierDepuisModele(t, type, c.id, freres.length ? Math.max(...freres.map((y) => y.ordre)) + 1 : 0);
+        x.nom = nom;
+        if (!x.categorie) x.categorie = 'mobile';
+        return x;
+      });
+      avis = { texte: `« ${nom} » ajouté, copie de « ${type.nom} ».`, type: 'ok' };
+      location.hash = `#inv=${ex.id}`; break;
+    }
+    case 'ajout-type': {
+      if (!nom) return;
+      const id = nouvelId();
+      enregistrer({ id, parent: '', nom, ordre: arbre.types().length, categorie: 'mobile', modele: true, articles: [] }, false);
+      location.hash = `#inv=${id}`; break;
+    }
+    case 'ajout-enfant': {
+      const c = contenantCourant();
+      if (!c || !nom) return;
+      ajouterContenant(c.id, nom); avis = { texte: `« ${nom} » ajouté.`, type: 'ok' }; rendre({ garder: true }); break;
+    }
+    case 'ajout-centre': {
+      if (!nom) return;
+      const id = nouvelId();
+      structure.centres[id] = normaliserCentre({ id, nom }); prefs.centre = id;
+      sauver.structure(structure); sauver.prefs(prefs);
+      mettreEnFile({ action: 'enregistrerCentre', centre: structure.centres[id] });
+      avis = { texte: `Centre « ${nom} » ajouté.`, type: 'ok' }; rendre(); break;
+    }
+    case 'majper': majPeremption(f.dataset.c, f.dataset.a, String(donnees.date || '')); break;
+    default:
+  }
+}
+
+function telecharger() {
+  const blob = new Blob([exporter(structure, etat)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `checklist-sds84-${jour()}.json`;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+function lireSauvegarde(fichier) {
+  if (!fichier) return;
+  fichier.text().then((texte) => {
+    const d = importer(texte);
+    structure = d.structure; etat = d.etat;
+    if (!structure.centres[prefs.centre]) prefs.centre = Object.keys(structure.centres)[0] || '';
+    sauver.structure(structure); sauver.etat(etat); sauver.prefs(prefs);
+    if (avecServeur()) { mettreToutEnFile(structure, etat); lancerSynchro(); }
+    reconstruire(); avis = { texte: avecServeur() ? 'Sauvegarde importée et envoyée au serveur.' : 'Sauvegarde importée.', type: 'ok' };
+  }).catch((err) => { avis = { texte: `Import impossible : ${err.message}`, type: 'erreur' }; }).finally(() => rendre());
+}
+
+demarrer();
+
+})();
+</script>
+</body>
+</html>

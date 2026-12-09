@@ -1,0 +1,215 @@
+// Inventaires types et exemplaires : un tronc commun (le type) et ses copies, avec adaptations locales.
+// Repris de MySMUR (instantane, vueExemplaire, personnalisations, copierDepuisModele, fusionnerArticles,
+// repercuter, repercuterEnChaine), sans photos ni gommettes, et sans question à l'utilisateur :
+// en cas de conflit, l'adaptation locale est toujours conservée (et comptée).
+//
+// Principe : chaque contenant d'un exemplaire garde `source` (le contenant du type qu'il copie) et `base`
+// (l'état du type à la dernière répercussion). Fusion à trois voies, champ par champ et article par article :
+//   - l'exemplaire est resté égal à `base` : il prend la nouvelle valeur du type ;
+//   - il a été modifié localement : on garde sa valeur (adaptation locale).
+// Toutes les fonctions travaillent sur la table `contenants` (id → contenant), modifiée sur place.
+
+import { nouvelId, normaliser } from './arbre.js';
+
+/** JSON aux clés triées : même contenu, même texte. */
+export function canonique(v) {
+  if (Array.isArray(v)) return `[${v.map(canonique).join(',')}]`;
+  if (v && typeof v === 'object') return `{${Object.keys(v).sort().filter((k) => v[k] !== undefined).map((k) => `${JSON.stringify(k)}:${canonique(v[k])}`).join(',')}}`;
+  return JSON.stringify(v);
+}
+const egal = (a, b) => canonique(a === undefined ? null : a) === canonique(b === undefined ? null : b);
+const copie = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
+
+const vivant = (t, id) => (t[id] && !t[id].supprime ? t[id] : null);
+const enfantsDe = (t, id) => Object.values(t).filter((c) => !c.supprime && (c.parent || '') === (id || ''))
+  .sort((a, b) => a.ordre - b.ordre || a.nom.localeCompare(b.nom, 'fr'));
+function chemin(t, id) {
+  const suite = []; const vus = new Set();
+  for (let c = vivant(t, id); c && !vus.has(c.id); c = vivant(t, c.parent)) { vus.add(c.id); suite.unshift(c); }
+  return suite;
+}
+function descendants(t, id, vus = new Set()) {
+  const c = vivant(t, id);
+  if (!c || vus.has(id)) return [];
+  vus.add(id);
+  return [c, ...enfantsDe(t, id).flatMap((f) => descendants(t, f.id, vus))];
+}
+
+export const dansUnModele = (t, id) => chemin(t, id).some((x) => x.modele);
+export const racineModele = (t, id) => chemin(t, id).find((x) => x.modele) || null;
+/** Racines des exemplaires d'un type. */
+export const exemplairesDe = (t, idModele) => Object.values(t).filter((x) => !x.supprime && x.source === idModele);
+
+/** Exemplaires réels (hors types) d'un type, y compris ceux atteints via un autre type qui le contient. */
+export function exemplairesReels(t, idModele) {
+  const vus = new Set();
+  const reels = (e, profondeur) => {
+    if (!dansUnModele(t, e.id)) return [e];
+    if (profondeur > 10) return [];
+    const hote = racineModele(t, e.id);
+    return exemplairesDe(t, hote.id).flatMap((r) => descendants(t, r.id).filter((d) => d.source === e.id))
+      .flatMap((d) => reels(d, profondeur + 1));
+  };
+  return exemplairesDe(t, idModele).flatMap((e) => reels(e, 0)).filter((x) => !vus.has(x.id) && vus.add(x.id));
+}
+
+/** Racine de l'exemplaire auquel appartient ce contenant (null s'il n'en fait pas partie). */
+export function racineExemplaire(t, id) {
+  const ch = chemin(t, id);
+  for (let i = ch.length - 1; i >= 0; i--) {
+    const src = vivant(t, ch[i].source);
+    if (src && src.modele) return ch[i];
+  }
+  return null;
+}
+
+/** Article réduit à ce qui se répercute. */
+export const sigArticle = (a) => (a.separateur ? { separateur: true, nom: a.nom }
+  : { nom: a.nom, quantite: String(a.quantite || ''), peremption: a.peremption === true, quantiteMin: a.quantiteMin === true || undefined, facultatif: a.facultatif === true || undefined, commentaire: a.commentaire || undefined });
+
+/** Instantané d'un contenant du type : ce que ses exemplaires doivent reproduire. */
+export function instantane(t, m) {
+  return {
+    nom: m.nom, ordre: m.ordre, categorie: m.categorie, scellable: m.scellable === true,
+    articles: m.articles.map((a) => ({ id: a.id, ...sigArticle(a) })),
+    enfants: enfantsDe(t, m.id).map((x) => x.id),
+  };
+}
+
+/** Le même instantané, vu depuis un contenant d'exemplaire (enfants traduits vers les ids du type). */
+export function vueExemplaire(t, e) {
+  return {
+    nom: e.nom, ordre: e.ordre, categorie: e.categorie, scellable: e.scellable === true,
+    articles: e.articles.map((a) => ({ id: a.id, ...sigArticle(a) })),
+    // Un exemplaire d'un autre type rangé ici à la main n'est pas une copie d'un enfant du type.
+    enfants: enfantsDe(t, e.id).filter((x) => !(vivant(t, x.source) || {}).modele).map((x) => x.source).filter(Boolean),
+  };
+}
+
+export const LIBELLES = { nom: 'nom', ordre: 'place', categorie: 'type de contenant', scellable: 'scellé', articles: 'liste d\'articles', enfants: 'sous-contenants' };
+
+/** Champs adaptés localement (différents de l'état du type à la dernière répercussion). */
+export function personnalisations(t, e) {
+  if (!e.base) return [];
+  const v = vueExemplaire(t, e);
+  const racine = !vivant(t, e.parent) || !vivant(t, e.parent).source;
+  return Object.keys(LIBELLES).filter((k) => !(racine && (k === 'nom' || k === 'ordre')))
+    .filter((k) => !egal(v[k], e.base[k]));
+}
+export const toutPersonnalise = (t, e) => personnalisations(t, e).length > 0 || enfantsDe(t, e.id).some((f) => toutPersonnalise(t, f));
+
+/** L'exemplaire est-il en retard sur le type (le type a changé depuis la dernière répercussion) ? */
+export function enRetard(t, e) {
+  const m = vivant(t, e.source);
+  if (!m || !e.base) return false;
+  if (!egal(instantane(t, m), e.base)) return true;
+  return enfantsDe(t, e.id).some((f) => f.source && vivant(t, f.source) && !vivant(t, f.source).modele && enRetard(t, f));
+}
+
+/** Copie d'un contenant du type (et de tout ce qu'il contient) dans un exemplaire. */
+export function copierDepuisModele(t, m, parent, ordre) {
+  const c = normaliser({ ...copie(m), id: nouvelId(), parent, ordre, source: m.id, base: instantane(t, m) });
+  delete c.modele;
+  t[c.id] = c;
+  enfantsDe(t, m.id).forEach((f) => copierDepuisModele(t, f, c.id, f.ordre));
+  return c;
+}
+
+/** Fusion des articles : type (nouveau), base (ancien type), exemplaire. Renvoie [articles, nb d'adaptations conservées]. */
+export function fusionnerArticles(e, base, m, forcer) {
+  const parId = (l) => Object.fromEntries((l || []).map((a) => [a.id, a]));
+  const I = parId(e.articles); const B = parId(base); const M = parId(m.articles);
+  let conserves = 0;
+  const idsI = e.articles.map((a) => a.id);
+  const ordreInchange = egal(idsI, (base || []).map((a) => a.id));
+  const communs = (l) => l.map((a) => a.id).filter((id) => I[id] && M[id]);
+  const ordreConflit = !forcer && !ordreInchange && !egal(communs(e.articles), communs(m.articles));
+  const ordreModele = forcer || ordreInchange;
+  const ordre = ordreModele
+    ? [...m.articles.map((a) => a.id), ...idsI.filter((id) => !M[id])]
+    : [...idsI, ...m.articles.map((a) => a.id).filter((id) => !I[id] && !B[id])];
+  if (ordreConflit) conserves += 1;
+  const resultat = [];
+  ordre.forEach((id) => {
+    const i = I[id]; const b = B[id]; const mm = M[id];
+    if (i && mm) {
+      if (forcer || (b && egal(sigArticle(i), sigArticle(b)))) resultat.push(copie(mm));
+      else { resultat.push(i); if (!egal(sigArticle(i), sigArticle(mm))) conserves += 1; }
+    } else if (i && !mm) {
+      if (b && (forcer || egal(sigArticle(i), sigArticle(b)))) return; // retiré du type
+      if (forcer && !b) return; // ajouté localement : « Revenir au type » le retire
+      resultat.push(i);
+      if (b) conserves += 1; // retiré du type mais modifié ici : conservé
+    } else if (!i && mm) {
+      if (!b || forcer) resultat.push(copie(mm)); // nouveau dans le type
+      else conserves += 1; // retiré localement : reste retiré
+    }
+  });
+  return [resultat, conserves];
+}
+
+function supprimerAvecContenu(t, c) { descendants(t, c.id).forEach((x) => { x.supprime = true; }); }
+
+/**
+ * Répercute le contenant `m` du type sur le contenant `e` de l'exemplaire, et récursivement.
+ * `forcer` : « Revenir au type » (ce contenant et tout son contenu). `racine` : le sac garde son nom et sa place.
+ */
+export function repercuter(t, e, m, forcer = false, racine = false) {
+  const r = { modifies: 0, conserves: 0 };
+  const base = e.base || instantane(t, m);
+  const v = vueExemplaire(t, e);
+  const nm = instantane(t, m);
+  const avant = canonique(e);
+  ['nom', 'ordre', 'categorie', 'scellable'].forEach((k) => {
+    if (racine && (k === 'nom' || k === 'ordre')) return;
+    if (forcer || egal(v[k], base[k])) e[k] = copie(m[k]);
+    else if (!egal(v[k], nm[k])) r.conserves += 1;
+  });
+  if (!e.scellable) delete e.scellable;
+  enfantsDe(t, m.id).forEach((mf) => {
+    const ef = enfantsDe(t, e.id).find((x) => x.source === mf.id);
+    if (ef) {
+      const rf = repercuter(t, ef, mf, forcer, false);
+      r.modifies += rf.modifies; r.conserves += rf.conserves;
+    } else if (forcer || !base.enfants.includes(mf.id)) {
+      copierDepuisModele(t, mf, e.id, mf.ordre); r.modifies += 1;
+    } else r.conserves += 1; // retiré de ce sac localement : reste retiré
+  });
+  enfantsDe(t, e.id).forEach((ef) => {
+    if (!ef.source || nm.enfants.includes(ef.source) || (vivant(t, ef.source) || {}).modele) return;
+    if (base.enfants.includes(ef.source) && (forcer || !toutPersonnalise(t, ef))) { supprimerAvecContenu(t, ef); r.modifies += 1; }
+    else if (base.enfants.includes(ef.source)) r.conserves += 1; // retiré du type mais adapté ici : conservé
+  });
+  if (forcer) enfantsDe(t, e.id).filter((x) => !x.source).forEach((x) => { supprimerAvecContenu(t, x); });
+  const [articles, conserves] = fusionnerArticles(e, base.articles, m, forcer);
+  e.articles = articles;
+  r.conserves += conserves;
+  e.base = nm;
+  if (canonique(e) !== avant) r.modifies += 1;
+  return r;
+}
+
+/**
+ * Répercute le type `m` sur ses exemplaires, puis, si ces exemplaires sont eux-mêmes rangés dans un autre type
+ * (ex. une pochette type dans le sac type), répercute ce type-là sur ses exemplaires, et ainsi de suite.
+ */
+export function repercuterEnChaine(t, m, choisis = exemplairesDe(t, m.id)) {
+  const bilan = { modifies: 0, conserves: 0, etapes: [] };
+  const vus = new Set([m.id]);
+  const file = [{ modele: m.id, ids: choisis.map((x) => x.id) }];
+  for (let n = 0; file.length && n < 20; n++) {
+    const { modele, ids } = file.shift();
+    const mm = vivant(t, modele);
+    if (!mm) continue;
+    const racines = ids.map((id) => vivant(t, id)).filter(Boolean);
+    racines.forEach((e) => { const r = repercuter(t, e, mm, false, true); bilan.modifies += r.modifies; bilan.conserves += r.conserves; });
+    bilan.etapes.push({ type: mm.nom, exemplaires: racines.map((x) => x.nom) });
+    racines.forEach((e) => {
+      const parent = racineModele(t, e.id);
+      if (!parent || parent.id === e.id || vus.has(parent.id)) return;
+      vus.add(parent.id);
+      file.push({ modele: parent.id, ids: exemplairesDe(t, parent.id).map((x) => x.id) });
+    });
+  }
+  return bilan;
+}

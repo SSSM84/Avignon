@@ -1,0 +1,193 @@
+// Arbre récursif de contenants. Repris de MySMUR (enfants, chemin, descendants, primaireDe, bilan,
+// articleIncomplet, remonterApresValidation), sans les modules propres à MySMUR (ambulancier, désarmement,
+// emplacements conditionnels, inventaires types). Fonctions pures : aucune dépendance au DOM.
+//
+// L'arbre est une table à plat : chaque contenant porte `parent` ('' pour une racine) et `ordre`.
+// Amélioration par rapport à MySMUR : un index parent → enfants est construit une fois (classe Arbre),
+// au lieu de refiltrer toute la table à chaque appel.
+
+import { etatPeremption } from './dates.js';
+
+export const ID = /^[a-z0-9]{6,16}$/;
+export const CATEGORIES = {
+  primaire: { nom: 'Vecteur', aide: 'véhicule ou réserve : point de départ des inventaires' },
+  immobile: { nom: 'Fixe', aide: 'coffre, tiroir, placard : ne change jamais de véhicule' },
+  mobile: { nom: 'Mobile', aide: 'sac, sacoche, ampoulier : peut changer de véhicule' },
+};
+
+/** Identifiant sans l, o, 0, 1 (relisible sur une étiquette), comme dans MySMUR. */
+export function nouvelId() {
+  const alphabet = 'abcdefghijkmnpqrstuvwxyz23456789';
+  return Array.from(crypto.getRandomValues(new Uint8Array(8)), (o) => alphabet[o % alphabet.length]).join('');
+}
+
+export function normaliserArticle(a) {
+  if (a.separateur) return { id: a.id, nom: String(a.nom || ''), separateur: true };
+  return {
+    id: a.id, nom: String(a.nom || ''), quantite: String(a.quantite ?? ''), peremption: a.peremption === true,
+    ...(a.facultatif ? { facultatif: true } : {}),
+    ...(a.quantiteMin ? { quantiteMin: true } : {}),
+    ...(a.commentaire ? { commentaire: String(a.commentaire) } : {}),
+  };
+}
+
+/** Fixe le schéma d'un contenant (tout champ inconnu est perdu). `centre` n'a de sens que sur un vecteur. */
+export function normaliser(c) {
+  return {
+    id: c.id, parent: c.parent || '', nom: String(c.nom || ''), ordre: Number(c.ordre) || 0,
+    categorie: CATEGORIES[c.categorie] ? c.categorie : '',
+    articles: Array.isArray(c.articles) ? c.articles.map(normaliserArticle) : [],
+    ...(c.categorie === 'primaire' && c.centre ? { centre: String(c.centre) } : {}),
+    ...(c.scellable ? { scellable: true } : {}),
+    // Inventaire type (tronc commun) et exemplaires : voir types.js.
+    ...(c.modele ? { modele: true } : {}),
+    ...(c.source && ID.test(String(c.source)) ? { source: String(c.source) } : {}),
+    ...(c.base && typeof c.base === 'object' ? { base: c.base } : {}),
+    ...(c.supprime ? { supprime: true } : {}),
+    ...(c.maj ? { maj: String(c.maj) } : {}),
+  };
+}
+
+export class Arbre {
+  constructor(contenants) {
+    this.table = contenants; // id → contenant
+    this.index = new Map();
+    for (const c of Object.values(contenants)) {
+      if (c.supprime) continue;
+      const p = c.parent || '';
+      if (!this.index.has(p)) this.index.set(p, []);
+      this.index.get(p).push(c);
+    }
+    for (const liste of this.index.values()) liste.sort((a, b) => a.ordre - b.ordre || a.nom.localeCompare(b.nom, 'fr'));
+  }
+
+  contenant(id) {
+    const c = this.table[id];
+    return c && !c.supprime ? c : null;
+  }
+
+  enfants(idParent) { return this.index.get(idParent || '') || []; }
+
+  /** Du vecteur jusqu'au contenant (garde-fou contre les cycles). */
+  chemin(id) {
+    const suite = [];
+    const vus = new Set();
+    for (let c = this.contenant(id); c && !vus.has(c.id); c = this.contenant(c.parent)) { vus.add(c.id); suite.unshift(c); }
+    return suite;
+  }
+
+  cheminNoms(id, sep = ' › ') { return this.chemin(id).map((x) => x.nom).join(sep); }
+
+  /** Le contenant et tout ce qu'il contient, en profondeur. */
+  descendants(id, vus = new Set()) {
+    const c = this.contenant(id);
+    if (!c || vus.has(id)) return [];
+    vus.add(id);
+    return [c, ...this.enfants(id).flatMap((f) => this.descendants(f.id, vus))];
+  }
+
+  primaireDe(id) { return this.chemin(id).find((x) => x.categorie === 'primaire') || null; }
+
+  centreDe(id) { const p = this.primaireDe(id) || this.chemin(id)[0]; return p ? p.centre || '' : ''; }
+
+  vecteurs(centre) {
+    return this.enfants('').filter((c) => !c.modele && (!centre || c.centre === centre));
+  }
+
+  /** Inventaires types (tronc commun, communs à tous les centres). */
+  types() { return this.enfants('').filter((c) => c.modele); }
+
+  /** Dans un inventaire type (qui ne se vérifie jamais) ? */
+  dansUnModele(id) { return this.chemin(id).some((x) => x.modele); }
+
+  /** Déplacer `id` sous `nouveauParent` créerait-il un cycle ? (le serveur MySMUR ne le vérifiait pas) */
+  creeraitCycle(id, nouveauParent) {
+    return nouveauParent === id || this.descendants(id).some((d) => d.id === nouveauParent);
+  }
+}
+
+export const aCocher = (c) => (c.articles || []).filter((a) => !a.separateur);
+export const suiviPeremption = (a) => a.peremption === true;
+
+/** Quantité attendue (null si la quantité n'est pas un nombre). */
+export function attendue(a) {
+  const n = Number(String(a.quantite || '').replace(',', '.'));
+  return String(a.quantite || '').trim() && Number.isFinite(n) ? n : null;
+}
+
+/** Écart de quantité : en dessous, ou au-dessus si la quantité est exacte. */
+export const ecartQuantite = (attendu, trouve, min) => trouve < attendu || (!min && trouve > attendu);
+
+/** Manquant : non coché, ou coché avec une quantité hors attente (jamais pour un article facultatif). */
+export const articleIncomplet = (a) => !a.facultatif && (!a.ok || (a.attendu !== undefined && ecartQuantite(a.attendu, a.quantite, a.min)));
+
+/**
+ * Une vérification compte-t-elle encore ? MySMUR repart de zéro chaque jour (periodicite = 1).
+ * HYPOTHÈSE SDS84 : périodicité réglable par centre, en jours ; 1 par défaut.
+ */
+export function verifEnCours(v, aujourdhui, periodicite = 1) {
+  if (!v || !v.date) return null;
+  const d = new Date(v.date);
+  const jv = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  const [a, m, j] = aujourdhui.split('-').map(Number);
+  const ecart = Math.round((Date.UTC(a, m - 1, j) - jv) / 86400000);
+  return ecart >= 0 && ecart < Math.max(1, periodicite) ? v : null;
+}
+
+/**
+ * État d'un contenant et de tout ce qu'il contient : compteurs vérifiés / manquants / périmés.
+ * ctx = { etat, seuil, aujourdhui, periodicite }.
+ */
+export function bilan(arbre, id, ctx) {
+  const { etat, seuil = 30, aujourdhui, periodicite = 1 } = ctx;
+  const b = { total: 0, faits: 0, manquants: 0, perimes: 0, proches: 0, sansDate: 0, listeManquants: [], remarques: [] };
+  arbre.descendants(id).forEach((c) => {
+    if (arbre.dansUnModele(c.id)) return; // un inventaire type ne se vérifie pas
+    if (aCocher(c).length) {
+      b.total += 1;
+      const v = verifEnCours(etat.verifs[c.id], aujourdhui, periodicite);
+      if (v) {
+        b.faits += 1;
+        b.manquants += v.manquants.length;
+        v.manquants.forEach((m) => b.listeManquants.push({ nom: m.nom, ou: c.id }));
+        if (v.remarque) b.remarques.push({ texte: v.remarque, ou: c.id, agent: v.agent });
+      }
+    }
+    aCocher(c).filter(suiviPeremption).forEach((a) => {
+      const p = etatPeremption(datePeremption(etat, c.id, a.id), seuil, aujourdhui).niveau;
+      if (p === 'perime') b.perimes += 1;
+      else if (p === 'proche') b.proches += 1;
+      else if (p === 'sans-date') b.sansDate += 1;
+    });
+  });
+  b.complet = b.total > 0 && b.faits === b.total;
+  b.anomalie = b.manquants > 0 || b.perimes > 0;
+  b.classe = b.total === 0 ? 'vide' : (b.complet ? `fait${b.anomalie ? ' anomalie' : ''}` : (b.faits ? 'encours' : 'afaire'));
+  return b;
+}
+
+export const datePeremption = (etat, idContenant, idArticle) => (etat.peremptions[`${idContenant}/${idArticle}`] || {}).date || '';
+
+/**
+ * Après une validation : s'il reste des sous-contenants à faire, on reste ici ; sinon on remonte au premier
+ * étage incomplet, ou au vecteur si tout est fait. Renvoie l'id où aller.
+ */
+export function apresValidation(arbre, c, ctx) {
+  const aFinir = (x) => { const bx = bilan(arbre, x.id, ctx); return bx.total > 0 && !bx.complet; };
+  if (arbre.enfants(c.id).some(aFinir)) return c.id;
+  const etages = arbre.chemin(c.id).slice(0, -1).reverse();
+  const cible = etages.find(aFinir) || etages[etages.length - 1];
+  return cible ? cible.id : c.id;
+}
+
+/** Toutes les péremptions périmées ou proches sous un ensemble de vecteurs, de la plus urgente à la moins urgente. */
+export function alertesPeremption(arbre, racines, ctx) {
+  const { etat, seuil = 30, aujourdhui } = ctx;
+  const alertes = [];
+  racines.forEach((r) => arbre.descendants(r.id).filter((c) => !arbre.dansUnModele(c.id)).forEach((c) => aCocher(c).filter(suiviPeremption).forEach((a) => {
+    const date = datePeremption(etat, c.id, a.id);
+    const p = etatPeremption(date, seuil, aujourdhui);
+    if (p.niveau === 'perime' || p.niveau === 'proche') alertes.push({ c, a, date, p, jours: p.jours });
+  })));
+  return alertes.sort((x, y) => x.jours - y.jours);
+}
