@@ -22,7 +22,7 @@ import {
   exemplairesReels, racineExemplaire, LIBELLES, numeroterExemplaires, estExemplaireNumerote,
 } from './types.js';
 
-export const VERSION = '0.13.0';
+export const VERSION = '0.13.1';
 const QUALITES = ['Infirmier', 'Médecin', 'Sapeur-pompier', 'Pharmacien', 'Autre'];
 
 let structure; let etat; let brouillons; let agent; let prefs; let arbre;
@@ -695,7 +695,7 @@ const libelleManquant = (a) => (a.controle ? `${a.nom} (${a.libelle || 'non rele
 function ligneControle(c, a, b) {
   const valeur = (b.valeurs || {})[a.id] ?? '';
   const r = evaluer(a, valeur);
-  const etatV = r.vide ? '' : r.ok ? 'ok' : 'ecart';
+  const etatV = r.vide ? '' : !r.ok ? 'ecart' : r.attention ? 'attention' : 'ok';
   const attente = texteAttente(a);
   let champ;
   if (a.controle === 'oui') {
@@ -706,10 +706,10 @@ function ligneControle(c, a, b) {
     const num = a.controle !== 'texte';
     champ = `<span class="ctl-valeur"><input class="champ-ctl${num ? '' : ' libre'}" data-act="ctl" data-art="${a.id}" value="${e(valeur)}" ${num ? 'inputmode="decimal"' : ''} placeholder="${num ? '—' : 'Valeur'}" aria-label="${e(a.nom)}">${a.controle === 'niveau' ? '<span class="unite">%</span>' : a.unite ? `<span class="unite">${e(a.unite)}</span>` : ''}</span>`;
   }
-  return `<li class="art controle ${etatV === 'ok' ? 'coche' : ''} ${etatV === 'ecart' ? 'ecart' : ''}" data-ligne="${a.id}">
+  return `<li class="art controle ${etatV === 'ok' ? 'coche' : ''} ${etatV === 'ecart' ? 'ecart' : ''} ${etatV === 'attention' ? 'attention' : ''}" data-ligne="${a.id}">
     <span class="case"><span class="picto-ctl" aria-hidden="true">◎</span>
       <span class="nom">${e(a.nom)}${attente && a.controle !== 'oui' ? ` <span class="attendu">${e(attente)}</span>` : ''}${a.facultatif ? ' <span class="fac">facultatif</span>' : ''}</span></span>
-    <span class="saisies">${champ}${etatV === 'ecart' ? `<span class="ctl-txt">${r.invalide ? 'Valeur non reconnue' : 'Hors norme'}</span>` : ''}</span>
+    <span class="saisies">${champ}${etatV === 'ecart' ? `<span class="ctl-txt">${r.invalide ? 'Valeur non reconnue' : 'Hors norme'}</span>` : etatV === 'attention' ? '<span class="ctl-txt">À surveiller</span>' : ''}</span>
   </li>`;
 }
 
@@ -759,8 +759,8 @@ function ligneEdition(a, c) {
   }
   if (estControle(a)) {
     const nombre = (cle, lib, ph) => `<label class="ed-param">${lib} <input data-act="art-param" data-cle="${cle}" data-art="${a.id}" value="${e(a[cle] ?? '')}" inputmode="decimal" placeholder="${ph}"></label>`;
-    const params = a.controle === 'mesure' ? `<label class="ed-param">Unité <input data-act="art-param" data-cle="unite" data-art="${a.id}" value="${e(a.unite || '')}" placeholder="°C, km…"></label>${nombre('min', 'Min', '—')}${nombre('max', 'Max', '—')}`
-      : a.controle === 'niveau' ? nombre('seuil', 'Alerte sous', '%') : '';
+    const params = a.controle === 'mesure' ? `<label class="ed-param">Unité <input data-act="art-param" data-cle="unite" data-art="${a.id}" value="${e(a.unite || '')}" placeholder="°C, km…"></label>${nombre('min', 'Rouge sous', '—')}${nombre('vigilance', 'Jaune sous', '—')}${nombre('max', 'Max', '—')}`
+      : a.controle === 'niveau' ? `${nombre('seuil', 'Rouge sous', '%')}${nombre('vigilance', 'Jaune sous', '%')}` : '';
     return `<li class="edition edition-controle" data-art-li="${a.id}">${poignee}
       <input class="ed-nom" data-act="art-nom" data-art="${a.id}" value="${e(a.nom)}" aria-label="Contrôle" placeholder="Contrôle" enterkeyhint="next">
       ${suppr}
@@ -1209,7 +1209,7 @@ function ecranInventaire(id) {
     const autres = multi ? vuesDe(c).filter((x) => x.cle !== vc.cle).map((x) => ({ x, reste: articlesDeVue(c, x.cle).filter((a) => !a.separateur && !br.coches[a.id] && !ici.includes(a)).length })).filter((y) => y.reste) : [];
     liste = `<section class="panneau verification">
       <div class="entete-liste"><h2>À vérifier ici${multi ? ` <span class="vue-liste">· ${e(vc.nom)}</span>` : ''}</h2><span class="compteur" id="compteur">${faits}/${ici.length}</span></div>
-      ${ici.length ? `<button type="button" class="bouton petit" data-act="tout-cocher" id="tout-cocher">${faits === ici.length ? 'Tout décocher' : 'Tout cocher'}</button>` : ''}
+      ${ici.some((a) => !estControle(a)) ? `<button type="button" class="bouton petit" data-act="tout-cocher" id="tout-cocher">${ici.filter((a) => !estControle(a)).every((a) => br.coches[a.id]) ? 'Tout décocher' : 'Tout cocher'}</button>` : ''}
       ${autres.length ? `<p class="aide autres-vues">Reste à vérifier : ${autres.map((y) => `<button type="button" class="lien-bouton" data-act="vue-choix" data-vue="${e(y.x.cle)}">${e(y.x.nom)} (${y.reste})</button>`).join(' ')}</p>` : ''}
       ${v ? `<p class="deja">Vérifié ${cx.periodicite === 1 ? 'aujourd\'hui' : `le ${new Date(v.date).toLocaleDateString('fr-FR')}`} à ${heure(v.date)} par ${e(v.agent)}${v.manquants.length ? ` · ${pluriel(v.manquants.length, 'manquant')}` : ''}. Vous pouvez refaire la vérification.</p>` : ''}
       ${nbPer && voitPer() ? '<p class="aide">Dates : tapez « 0327 » pour 03/2027 (valable jusqu\'à la fin du mois) ou « 150327 » pour le 15/03/2027.</p>' : ''}
@@ -1249,7 +1249,7 @@ function majLigne(c, a) {
   const faits = ici.filter((x) => br.coches[x.id]).length;
   if (cpt) cpt.textContent = `${faits}/${ici.length}`;
   const tout = document.getElementById('tout-cocher');
-  if (tout) tout.textContent = faits === ici.length ? 'Tout décocher' : 'Tout cocher';
+  if (tout) tout.textContent = ici.filter((x) => !estControle(x)).every((x) => br.coches[x.id]) ? 'Tout décocher' : 'Tout cocher';
 }
 
 /** Coche tous les articles de la vue affichée (quantités attendues), ou les décoche tous s'ils l'étaient déjà. */

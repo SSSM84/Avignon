@@ -39,3 +39,13 @@ test('scellé : un contrôle n\'est pas relevé', () => {
   assert.equal(x.articles[0].controle, 'niveau');
   assert.equal(x.manquants.length, 0);
 });
+
+test('oxygène : vert, jaune, rouge (Louis)', () => {
+  const o2 = { controle: 'mesure', unite: 'bar', min: 50, vigilance: 100 };
+  assert.deepEqual(evaluer(o2, '180'), { ok: true, libelle: '180 bar' });
+  assert.deepEqual(evaluer(o2, '80'), { ok: true, libelle: '80 bar', attention: true });
+  assert.equal(evaluer(o2, '40').ok, false);
+  assert.equal(evaluer(o2, '40').attention, undefined);
+  assert.equal(champsControle({ ...o2, vigilance: '100' }).vigilance, 100);
+  assert.equal(texteAttente(o2), 'vert ≥ 100 bar, rouge < 50');
+});

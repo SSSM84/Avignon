@@ -377,12 +377,14 @@ body.sans-defilement { overflow: hidden; }
 .art.controle .case { cursor: default; }
 .picto-ctl { width: 26px; text-align: center; font-size: 1.2rem; color: var(--bleu); flex: none; }
 .art.controle.coche .picto-ctl { color: var(--vert); }
-.art.controle.ecart .picto-ctl, .ctl-txt { color: var(--orange); }
+.art.controle.ecart .picto-ctl, .art.controle.ecart .nom, .art.controle.ecart .ctl-txt { color: var(--rouge); }
+.art.controle.attention .picto-ctl, .art.controle.attention .nom, .art.controle.attention .ctl-txt { color: #a16207; }
+.art.controle.attention .champ-ctl { border: 2px solid #eab308; background: #fefce8; }
 .ctl-txt { font-size: .8rem; font-weight: 600; }
 .ctl-valeur { display: inline-flex; align-items: center; gap: 4px; }
 .champ-ctl { font: inherit; width: 84px; text-align: center; padding: 8px; border-radius: 8px; border: 1px solid var(--bord); background: var(--surface); color: var(--texte); }
 .champ-ctl.libre { width: 160px; text-align: left; }
-.art.controle.ecart .champ-ctl { border: 2px solid var(--orange); }
+.art.controle.ecart .champ-ctl { border: 2px solid var(--rouge); }
 .unite { color: var(--doux); font-size: .9rem; }
 .oui-non { display: inline-flex; gap: 6px; }
 .oui-non .choisi-oui { background: var(--vert); border-color: var(--vert); color: #fff; }
