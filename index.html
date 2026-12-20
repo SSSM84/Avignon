@@ -13,9 +13,12 @@
 </head>
 <body>
   <header class="entete">
+    <button type="button" id="bouton-menu" class="bouton-menu" aria-label="Menu" aria-expanded="false" aria-controls="menu"><span></span><span></span><span></span></button>
     <a class="marque" href="#"><img src="icons/icone.svg" alt="" width="32" height="32"><span><strong>Check-list SDS84</strong><small id="nom-centre"></small></span></a>
     <button type="button" id="bouton-gestion" class="bouton-entete" aria-pressed="false">Modifier</button>
   </header>
+  <div id="voile" class="voile" hidden></div>
+  <nav id="menu" class="menu" aria-label="Menu" hidden></nav>
   <main id="zone" tabindex="-1"><noscript>Cette application a besoin de JavaScript.</noscript></main>
   <footer class="pied"><span id="etat-reseau"></span></footer>
   <script type="module" src="js/app.js"></script>

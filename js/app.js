@@ -16,7 +16,7 @@ import {
   exemplairesReels, racineExemplaire, LIBELLES,
 } from './types.js';
 
-export const VERSION = '0.5.0';
+export const VERSION = '0.6.0';
 const QUALITES = ['Infirmier', 'Médecin', 'Sapeur-pompier', 'Pharmacien', 'Autre'];
 
 let structure; let etat; let brouillons; let agent; let prefs; let arbre;
@@ -29,6 +29,8 @@ let gommetteChoisie = ''; // sous-contenant dont on pose la gommette (gestion)
 let filtrePer = 'tout'; // péremptions : tout, vecteurs, lieux, mobiles
 let confirmer = '';
 let avis = null; // { texte, type }
+let menuOuvert = false; // menu burger
+let menuAutoOuvert = false; // ouvert une fois tout seul tant que la caserne n'est pas choisie
 const zone = document.getElementById('zone');
 
 // ---------- Démarrage ----------
@@ -51,7 +53,7 @@ function demarrer() {
   if (!structure.centres[prefs.centre]) prefs.centre = Object.keys(structure.centres)[0] || '';
   reconstruire();
   window.addEventListener('hashchange', () => {
-    confirmer = '';
+    confirmer = ''; menuOuvert = false;
     if (route().ecran === 'comptes') listeComptes = null; // liste relue à chaque visite
     rendre(); window.scrollTo(0, 0);
   });
@@ -64,6 +66,10 @@ function demarrer() {
   zone.addEventListener('change', surChangement);
   zone.addEventListener('submit', surEnvoi);
   document.getElementById('bouton-gestion').addEventListener('click', () => { gestion = !gestion; confirmer = ''; rendre({ garder: true }); });
+  document.getElementById('bouton-menu').addEventListener('click', () => basculerMenu(!menuOuvert));
+  document.getElementById('voile').addEventListener('click', () => basculerMenu(false));
+  document.getElementById('menu').addEventListener('click', surClicMenu);
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && menuOuvert) basculerMenu(false); });
   rendre();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }
@@ -393,7 +399,10 @@ function rendre({ garder = false } = {}) {
 
 function majEntete() {
   const r = route();
-  document.getElementById('nom-centre').textContent = centreCourant().nom;
+  document.getElementById('nom-centre').textContent = prefs.choisi ? centreCourant().nom : '';
+  const hors = avecServeur() && !session;
+  if (!hors && !prefs.choisi && !menuAutoOuvert && Object.keys(structure.centres).length) { menuAutoOuvert = true; menuOuvert = true; }
+  majMenu();
   const bg = document.getElementById('bouton-gestion');
   if (gestion && !peutModifier()) gestion = false;
   bg.hidden = !['inv', 'accueil', 'types'].includes(r.ecran) || !peutModifier();
@@ -424,7 +433,104 @@ function blocIdentification() {
   </form>`;
 }
 
+/** Tant que la caserne n'est pas choisie sur l'appareil, l'accueil ne propose que ce choix (demande de Louis). */
+function ecranChoixCaserne() {
+  const centres = Object.values(structure.centres);
+  return `${blocAvis()}<div class="titre-ecran"><h1>Choisir la caserne</h1></div>
+    <section class="panneau">
+      <p>Dans quelle caserne faites-vous l'inventaire ?</p>
+      ${listeCasernes()}
+      <p class="aide">Vous pourrez en changer à tout moment dans le menu ☰.</p>
+    </section>`;
+}
+
+function listeCasernes() {
+  const centres = Object.values(structure.centres).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+  if (!centres.length) return `<p class="aide">${avecServeur() ? 'Chargement des casernes…' : 'Aucune caserne pour l\'instant.'}</p>`;
+  return `<ul class="casernes">${centres.map((x) => `<li><button type="button" class="caserne${prefs.choisi && x.id === prefs.centre ? ' choisie' : ''}"
+    data-act="choisir-caserne" data-centre="${e(x.id)}" ${prefs.choisi && x.id === prefs.centre ? 'aria-current="true"' : ''}>${e(x.nom)}</button></li>`).join('')}</ul>`;
+}
+
+function choisirCaserne(id) {
+  if (!structure.centres[id]) return;
+  const change = id !== prefs.centre;
+  prefs.centre = id; prefs.choisi = true; sauver.prefs(prefs);
+  menuOuvert = false;
+  if (change) gestion = false;
+  // Changer de caserne ramène à l'accueil : l'écran ouvert appartenait à l'autre caserne.
+  if (change || route().ecran === 'accueil') aller('#'); else rendre({ garder: true });
+}
+
+// ---------- Menu burger ----------
+
+function basculerMenu(ouvrir) {
+  menuOuvert = ouvrir;
+  majMenu();
+  if (ouvrir) document.querySelector('#menu .caserne.choisie, #menu .caserne, #menu a')?.focus();
+  else document.getElementById('bouton-menu').focus();
+}
+
+function contenuMenu() {
+  const r = route();
+  const lien = (hash, ecran, texte) => `<a href="${hash}" class="${r.ecran === ecran ? 'actif' : ''}" ${r.ecran === ecran ? 'aria-current="page"' : ''}>${texte}</a>`;
+  const choisi = prefs.choisi && structure.centres[prefs.centre];
+  const m = session && session.moi;
+  return `<button type="button" class="menu-fermer" data-act="fermer-menu" aria-label="Fermer le menu">×</button>
+    <div class="menu-tete">${m ? `<strong>${e(m.prenom)} ${e(m.nom.toUpperCase())}</strong><small>${e(m.fonction)}</small>`
+    : agent ? `<strong>${e(agent.nom)}</strong><small>${e(agent.qualite)}</small>` : '<strong>Check-list SDS84</strong>'}</div>
+    <section class="menu-section">
+      <h2>Caserne</h2>
+      ${listeCasernes()}
+    </section>
+    ${choisi ? blocVehiculesMenu(r) : ''}
+    ${choisi ? `<section class="menu-section liens-menu">
+      ${lien('#', 'accueil', 'Accueil')}
+      ${voitPer() ? lien('#per', 'per', 'Péremptions') : ''}
+      ${mobilesHauts(prefs.centre).length ? lien('#mobiles', 'mobiles', 'Contenants mobiles') : ''}
+      ${lien('#types', 'types', 'Inventaires types')}
+      ${lien('#hist', 'hist', 'Historique')}
+      ${m && m.admin ? lien('#comptes', 'comptes', `Comptes${demandesEnAttente ? ` <span class="badge orange">${demandesEnAttente}</span>` : ''}`) : ''}
+      ${lien('#reglages', 'reglages', 'Réglages')}
+    </section>` : ''}
+    <p class="aide menu-pied">Version ${VERSION}</p>`;
+}
+
+/** Véhicules (et lieux de stockage) rattachés à la caserne choisie (demande de Louis). */
+function blocVehiculesMenu(r) {
+  const ouvert = r.ecran === 'inv' ? arbre.chemin(r.id)[0]?.id : '';
+  const lien = (v) => `<a href="#inv=${e(v.id)}" class="${v.id === ouvert ? 'actif' : ''}" ${v.id === ouvert ? 'aria-current="page"' : ''}>${e(v.nom) || '<em>Sans nom</em>'}</a>`;
+  const vecteurs = arbre.vecteurs(prefs.centre);
+  const lieux = arbre.lieux(prefs.centre);
+  return `<section class="menu-section liens-menu">
+      <h2>Véhicules</h2>
+      ${vecteurs.map(lien).join('') || '<p class="aide">Aucun véhicule dans cette caserne.</p>'}
+    </section>
+    ${lieux.length ? `<section class="menu-section liens-menu"><h2>Pharmacie et réserves</h2>${lieux.map(lien).join('')}</section>` : ''}`;
+}
+
+function majMenu() {
+  const hors = avecServeur() && !session;
+  const bouton = document.getElementById('bouton-menu');
+  const menu = document.getElementById('menu');
+  bouton.hidden = hors;
+  if (hors) menuOuvert = false;
+  bouton.setAttribute('aria-expanded', String(menuOuvert));
+  if (menuOuvert) menu.innerHTML = contenuMenu();
+  menu.hidden = !menuOuvert;
+  document.getElementById('voile').hidden = !menuOuvert;
+  document.body.classList.toggle('menu-ouvert', menuOuvert);
+}
+
+function surClicMenu(ev) {
+  const b = ev.target.closest('[data-act="choisir-caserne"]');
+  if (b) { choisirCaserne(b.dataset.centre); return; }
+  if (ev.target.closest('[data-act="fermer-menu"]')) { basculerMenu(false); return; }
+  const a = ev.target.closest('a');
+  if (a && (a.getAttribute('href') === location.hash || (a.getAttribute('href') === '#' && !location.hash))) basculerMenu(false);
+}
+
 function ecranAccueil() {
+  if (!prefs.choisi || !structure.centres[prefs.centre]) return ecranChoixCaserne();
   const centre = centreCourant();
   const c = ctx();
   const vecteurs = arbre.vecteurs(centre.id);
@@ -438,7 +544,7 @@ function ecranAccueil() {
     ${demandesEnAttente && session && session.moi.admin ? `<a class="alerte-peremption orange" href="#comptes"><strong>Comptes</strong> : ${pluriel(demandesEnAttente, 'demande d\'accès', 'demandes d\'accès')} à valider ›</a>` : ''}
     <div class="titre-ecran">
       <h1>Vecteurs</h1>
-      ${centres.length > 1 ? `<select data-act="centre" aria-label="Centre">${centres.map((x) => `<option value="${x.id}" ${x.id === centre.id ? 'selected' : ''}>${e(x.nom)}</option>`).join('')}</select>` : ''}
+      ${centres.length > 1 ? `<button type="button" class="bouton" data-act="ouvrir-menu">${e(centre.nom)} ▾</button>` : ''}
     </div>
     ${alertes.length && voitPer() ? `<a class="alerte-peremption ${perimes ? 'rouge' : 'orange'}" href="#per">
       <strong>Péremptions</strong> : ${[perimes ? pluriel(perimes, 'article périmé', 'articles périmés') : '', alertes.length - perimes ? `${alertes.length - perimes} à moins de ${c.seuil} jours` : ''].filter(Boolean).join(', ')} ›</a>` : ''}
@@ -1008,13 +1114,15 @@ function surClic(ev) {
   if (act === 'exporter') return telecharger();
   if (act === 'per-filtre') { filtrePer = cible.dataset.valeur; rendre({ garder: true }); return; }
   if (act === 'synchro') { lancerSynchro(); return; }
+  if (act === 'choisir-caserne') { choisirCaserne(cible.dataset.centre); return; }
+  if (act === 'ouvrir-menu') { basculerMenu(true); return; }
   if (act === 'deconnexion') {
     if (confirmer !== 'deconnexion') { confirmer = 'deconnexion'; rendre({ garder: true }); return; }
     confirmer = '';
     // On efface tout ce que l'appareil garde (données, dates, file non envoyée) : la personne suivante repart de zéro.
     toutEffacer();
     structure = normaliserStructure({}); etat = { verifs: {}, peremptions: {}, historique: [] }; brouillons = { jour: '', liste: {} };
-    prefs = { centre: '' }; reconstruire();
+    prefs = { centre: '', choisi: false }; menuAutoOuvert = false; reconstruire();
     finirSession('Vous êtes déconnecté.', 'ok'); return;
   }
   if (act === 'compte-valider') { actionCompte('validerCompte', cible.dataset.email); return; }
@@ -1086,7 +1194,7 @@ function surChangement(ev) {
   const t = ev.target;
   const act = t.dataset.act;
   if (!act) return;
-  if (act === 'centre') { prefs.centre = t.value; sauver.prefs(prefs); rendre(); return; }
+  if (act === 'centre') { choisirCaserne(t.value); return; }
   if ((act === 'importer' || act.startsWith('centre-') || act.startsWith('c-') || act.startsWith('art-')) && !peutModifier()) return;
   if (act === 'importer') return lireSauvegarde(t.files[0]);
   if (act === 'compte-fonction') { actionCompte('modifierCompte', t.dataset.email, { fonction: t.value }); return; }
@@ -1219,7 +1327,7 @@ function surEnvoi(ev) {
     case 'ajout-centre': {
       if (!nom) return;
       const id = nouvelId();
-      structure.centres[id] = normaliserCentre({ id, nom }); prefs.centre = id;
+      structure.centres[id] = normaliserCentre({ id, nom }); prefs.centre = id; prefs.choisi = true;
       sauver.structure(structure); sauver.prefs(prefs);
       mettreEnFile({ action: 'enregistrerCentre', centre: structure.centres[id] });
       avis = { texte: `Centre « ${nom} » ajouté.`, type: 'ok' }; rendre(); break;

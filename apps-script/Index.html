@@ -37,12 +37,45 @@ h2 { font-size: 1.1rem; margin: 0 0 .6rem; }
   position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 12px;
   padding: calc(8px + env(safe-area-inset-top)) 16px 8px; background: #b71c1c; color: #fff;
 }
-.marque { display: flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; }
+.marque { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; color: #fff; text-decoration: none; }
 .marque img { border-radius: 8px; background: #fff; }
 .marque span { display: flex; flex-direction: column; line-height: 1.15; }
 .marque small { opacity: .85; font-size: .8rem; }
 .bouton-entete { background: transparent; color: #fff; border: 2px solid rgba(255,255,255,.8); border-radius: 999px; padding: 6px 14px; font: inherit; font-size: .9rem; cursor: pointer; }
 .bouton-entete[aria-pressed="true"] { background: #fff; color: #b71c1c; }
+/* Menu burger */
+.bouton-menu { flex: none; width: 44px; height: 44px; margin-left: -8px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 5px;
+  background: transparent; border: 0; border-radius: 10px; cursor: pointer; padding: 0; }
+.bouton-menu span { display: block; width: 22px; height: 2px; border-radius: 2px; background: #fff; transition: transform .2s, opacity .2s; }
+.bouton-menu[aria-expanded="true"] span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+.bouton-menu[aria-expanded="true"] span:nth-child(2) { opacity: 0; }
+.bouton-menu[aria-expanded="true"] span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+.bouton-menu:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.voile { position: fixed; inset: 0; z-index: 8; background: rgba(0,0,0,.4); }
+.menu { position: fixed; z-index: 9; top: 0; bottom: 0; left: 0; width: min(320px, 86vw); overflow-y: auto; overscroll-behavior: contain;
+  background: var(--surface); color: var(--texte); box-shadow: 4px 0 24px rgba(0,0,0,.25);
+  padding: calc(12px + env(safe-area-inset-top)) 0 calc(12px + env(safe-area-inset-bottom)); }
+.voile[hidden], .menu[hidden] { display: none; }
+body.menu-ouvert { overflow: hidden; }
+.menu-fermer { position: absolute; top: calc(6px + env(safe-area-inset-top)); right: 6px; width: 44px; height: 44px; border: 0; background: transparent;
+  color: var(--doux); font-size: 1.8rem; line-height: 1; cursor: pointer; border-radius: 10px; }
+.menu-tete { padding-right: 52px !important; display: flex; flex-direction: column; padding: 4px 18px 12px; border-bottom: 1px solid var(--bord); }
+.menu-tete small { color: var(--doux); }
+.menu-section { padding: 10px 10px; border-bottom: 1px solid var(--bord); }
+.menu-section h2 { font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; color: var(--doux); margin: 4px 8px 8px; }
+.menu-section .aide { margin: 4px 8px; }
+.casernes { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.caserne { width: 100%; min-height: 44px; text-align: left; font: inherit; font-weight: 600; padding: 8px 12px; border-radius: 10px; cursor: pointer;
+  border: 1px solid var(--bord); background: var(--surface); color: var(--texte); }
+.caserne.choisie { border: 2px solid var(--rouge); background: var(--rouge-clair); color: var(--rouge); }
+.caserne.choisie::after { content: ' ✓'; }
+.liens-menu a { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 8px 10px; border-radius: 10px; color: var(--texte); text-decoration: none; }
+.liens-menu a:hover { background: var(--gris-clair); }
+.liens-menu a.actif { background: var(--gris-clair); font-weight: 700; }
+.menu-pied { padding: 10px 18px 0; }
+.titre-ecran .bouton { font-size: .9rem; }
+.panneau .casernes { margin: 10px 0; }
+
 main { flex: 1; width: 100%; max-width: 860px; margin: 0 auto; padding: 16px; outline: none; }
 .pied { text-align: center; color: var(--doux); font-size: .8rem; padding: 8px 16px calc(12px + env(safe-area-inset-bottom)); }
 
@@ -177,7 +210,7 @@ main { flex: 1; width: 100%; max-width: 860px; margin: 0 auto; padding: 16px; ou
 .h-rem { font-style: italic; font-size: .9rem; }
 
 @media print {
-  .entete, .pied, .remplacer, .titre-ecran button, .fil { display: none !important; }
+  .entete, .pied, .menu, .voile, .remplacer, .titre-ecran button, .fil { display: none !important; }
   body { background: #fff; color: #000; }
   .panneau { border: 1px solid #999; break-inside: avoid; }
 }
@@ -236,9 +269,12 @@ ul.comptes .actions { margin-top: 4px; }
 </head>
 <body>
   <header class="entete">
+    <button type="button" id="bouton-menu" class="bouton-menu" aria-label="Menu" aria-expanded="false" aria-controls="menu"><span></span><span></span><span></span></button>
     <a class="marque" href="#"><img src="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20512%20512%22%3E%0A%20%20%3Crect%20width%3D%22512%22%20height%3D%22512%22%20rx%3D%22112%22%20fill%3D%22%231f2a44%22%2F%3E%0A%20%20%3Cpath%20d%3D%22M256%2064L420%20116V250C420%20350%20352%20420%20256%20456C160%20420%2092%20350%2092%20250V116Z%22%20fill%3D%22%23b71c1c%22%20stroke%3D%22%23ffb300%22%20stroke-width%3D%2212%22%20stroke-linejoin%3D%22round%22%2F%3E%0A%20%20%3CclipPath%20id%3D%22ecu%22%3E%3Cpath%20d%3D%22M256%2064L420%20116V250C420%20350%20352%20420%20256%20456C160%20420%2092%20350%2092%20250V116Z%22%2F%3E%3C%2FclipPath%3E%0A%20%20%3Cg%20clip-path%3D%22url(%23ecu)%22%3E%0A%20%20%20%20%3Cpath%20d%3D%22M80%20378C120%20360%20160%20340%20200%20322C232%20308%20262%20294%20296%20284C320%20288%20344%20304%20372%20322C396%20336%20416%20346%20440%20356V470H80Z%22%20fill%3D%22%232c3b5e%22%2F%3E%0A%20%20%20%20%3Cpath%20d%3D%22M226%20309C250%20298%20272%20290%20296%20284C316%20287%20334%20296%20350%20306L338%20312L326%20304L314%20314L300%20306L288%20316L276%20308L262%20318L250%20310L238%20318Z%22%20fill%3D%22%23fff%22%2F%3E%0A%20%20%3C%2Fg%3E%0A%20%20%3Cpath%20d%3D%22M256%2064L420%20116V250C420%20350%20352%20420%20256%20456C160%20420%2092%20350%2092%20250V116Z%22%20fill%3D%22none%22%20stroke%3D%22%23ffb300%22%20stroke-width%3D%2212%22%20stroke-linejoin%3D%22round%22%2F%3E%0A%20%20%3Cpath%20d%3D%22M297%20284V262M292%20268H302%22%20stroke%3D%22%23fff%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%3Crect%20x%3D%22292%22%20y%3D%22270%22%20width%3D%2210%22%20height%3D%2216%22%20rx%3D%222%22%20fill%3D%22%23fff%22%2F%3E%0A%20%20%3Cg%20stroke%3D%22%23ffe082%22%20stroke-width%3D%2214%22%20stroke-linecap%3D%22round%22%3E%3Cpath%20d%3D%22M160%20168L352%20392M352%20168L160%20392%22%2F%3E%3C%2Fg%3E%0A%20%20%3Cg%20fill%3D%22%23ffe082%22%3E%0A%20%20%20%20%3Cg%20transform%3D%22translate(160%20168)%20rotate(-40.6)%22%3E%3Cpath%20d%3D%22M-7%20-4L-34%20-20C-50%20-6%20-50%2018%20-34%2032L-7%2016Z%22%2F%3E%3Cpath%20d%3D%22M7%200L30%206L7%2012Z%22%2F%3E%3C%2Fg%3E%0A%20%20%20%20%3Cg%20transform%3D%22matrix(-1%200%200%201%20512%200)%20translate(160%20168)%20rotate(-40.6)%22%3E%3Cpath%20d%3D%22M-7%20-4L-34%20-20C-50%20-6%20-50%2018%20-34%2032L-7%2016Z%22%2F%3E%3Cpath%20d%3D%22M7%200L30%206L7%2012Z%22%2F%3E%3C%2Fg%3E%0A%20%20%3C%2Fg%3E%0A%20%20%3Cpath%20d%3D%22M256%20118V412%22%20stroke%3D%22%23fff%22%20stroke-width%3D%2216%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%3Cg%20fill%3D%22%23fff%22%3E%0A%20%20%20%20%3Cpath%20d%3D%22M250%20172C246%20150%20232%20132%20204%20122C200%20121%20198%20124%20200%20127C206%20136%20210%20142%20212%20148C206%20147%20202%20150%20204%20154C208%20158%20212%20160%20216%20162C211%20163%20209%20167%20212%20170C222%20176%20238%20177%20250%20172Z%22%2F%3E%0A%20%20%20%20%3Cpath%20d%3D%22M250%20172C246%20150%20232%20132%20204%20122C200%20121%20198%20124%20200%20127C206%20136%20210%20142%20212%20148C206%20147%20202%20150%20204%20154C208%20158%20212%20160%20216%20162C211%20163%20209%20167%20212%20170C222%20176%20238%20177%20250%20172Z%22%20transform%3D%22matrix(-1%200%200%201%20512%200)%22%2F%3E%0A%20%20%3C%2Fg%3E%0A%20%20%3Ccircle%20cx%3D%22256%22%20cy%3D%22116%22%20r%3D%2213%22%20fill%3D%22%23ffe082%22%2F%3E%0A%20%20%3Cg%20fill%3D%22none%22%20stroke-width%3D%2213%22%20stroke-linecap%3D%22round%22%3E%0A%20%20%20%20%3Cpath%20d%3D%22M256%20398Q204%20376%20256%20354T256%20310T256%20266T256%20222Q300%20206%20276%20190%22%20stroke%3D%22%232e7d32%22%2F%3E%0A%20%20%20%20%3Cpath%20d%3D%22M256%20398Q308%20376%20256%20354T256%20310T256%20266T256%20222Q212%20206%20236%20190%22%20stroke%3D%22%2343a047%22%2F%3E%0A%20%20%3C%2Fg%3E%0A%20%20%3Cellipse%20cx%3D%22272%22%20cy%3D%22187%22%20rx%3D%2212%22%20ry%3D%228%22%20fill%3D%22%232e7d32%22%20transform%3D%22rotate(-20%20272%20187)%22%2F%3E%0A%20%20%3Cellipse%20cx%3D%22240%22%20cy%3D%22187%22%20rx%3D%2212%22%20ry%3D%228%22%20fill%3D%22%2343a047%22%20transform%3D%22rotate(20%20240%20187)%22%2F%3E%0A%20%20%3Ccircle%20cx%3D%22268%22%20cy%3D%22184%22%20r%3D%222.5%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%22244%22%20cy%3D%22184%22%20r%3D%222.5%22%20fill%3D%22%23fff%22%2F%3E%0A%3C%2Fsvg%3E" alt="" width="32" height="32"><span><strong>Check-list SDS84</strong><small id="nom-centre"></small></span></a>
     <button type="button" id="bouton-gestion" class="bouton-entete" aria-pressed="false">Modifier</button>
   </header>
+  <div id="voile" class="voile" hidden></div>
+  <nav id="menu" class="menu" aria-label="Menu" hidden></nav>
   <main id="zone" tabindex="-1"><noscript>Cette application a besoin de JavaScript.</noscript></main>
   <footer class="pied"><span id="etat-reseau"></span></footer>
   <script>
@@ -1213,7 +1249,7 @@ function synchroniser() {
 // des péremptions, historique et réglages.
 
 
-const VERSION = '0.5.0';
+const VERSION = '0.6.0';
 const QUALITES = ['Infirmier', 'Médecin', 'Sapeur-pompier', 'Pharmacien', 'Autre'];
 
 let structure; let etat; let brouillons; let agent; let prefs; let arbre;
@@ -1226,6 +1262,8 @@ let gommetteChoisie = ''; // sous-contenant dont on pose la gommette (gestion)
 let filtrePer = 'tout'; // péremptions : tout, vecteurs, lieux, mobiles
 let confirmer = '';
 let avis = null; // { texte, type }
+let menuOuvert = false; // menu burger
+let menuAutoOuvert = false; // ouvert une fois tout seul tant que la caserne n'est pas choisie
 const zone = document.getElementById('zone');
 
 // ---------- Démarrage ----------
@@ -1248,7 +1286,7 @@ function demarrer() {
   if (!structure.centres[prefs.centre]) prefs.centre = Object.keys(structure.centres)[0] || '';
   reconstruire();
   window.addEventListener('hashchange', () => {
-    confirmer = '';
+    confirmer = ''; menuOuvert = false;
     if (route().ecran === 'comptes') listeComptes = null; // liste relue à chaque visite
     rendre(); window.scrollTo(0, 0);
   });
@@ -1261,6 +1299,10 @@ function demarrer() {
   zone.addEventListener('change', surChangement);
   zone.addEventListener('submit', surEnvoi);
   document.getElementById('bouton-gestion').addEventListener('click', () => { gestion = !gestion; confirmer = ''; rendre({ garder: true }); });
+  document.getElementById('bouton-menu').addEventListener('click', () => basculerMenu(!menuOuvert));
+  document.getElementById('voile').addEventListener('click', () => basculerMenu(false));
+  document.getElementById('menu').addEventListener('click', surClicMenu);
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && menuOuvert) basculerMenu(false); });
   rendre();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }
@@ -1590,7 +1632,10 @@ function rendre({ garder = false } = {}) {
 
 function majEntete() {
   const r = route();
-  document.getElementById('nom-centre').textContent = centreCourant().nom;
+  document.getElementById('nom-centre').textContent = prefs.choisi ? centreCourant().nom : '';
+  const hors = avecServeur() && !session;
+  if (!hors && !prefs.choisi && !menuAutoOuvert && Object.keys(structure.centres).length) { menuAutoOuvert = true; menuOuvert = true; }
+  majMenu();
   const bg = document.getElementById('bouton-gestion');
   if (gestion && !peutModifier()) gestion = false;
   bg.hidden = !['inv', 'accueil', 'types'].includes(r.ecran) || !peutModifier();
@@ -1621,7 +1666,104 @@ function blocIdentification() {
   </form>`;
 }
 
+/** Tant que la caserne n'est pas choisie sur l'appareil, l'accueil ne propose que ce choix (demande de Louis). */
+function ecranChoixCaserne() {
+  const centres = Object.values(structure.centres);
+  return `${blocAvis()}<div class="titre-ecran"><h1>Choisir la caserne</h1></div>
+    <section class="panneau">
+      <p>Dans quelle caserne faites-vous l'inventaire ?</p>
+      ${listeCasernes()}
+      <p class="aide">Vous pourrez en changer à tout moment dans le menu ☰.</p>
+    </section>`;
+}
+
+function listeCasernes() {
+  const centres = Object.values(structure.centres).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+  if (!centres.length) return `<p class="aide">${avecServeur() ? 'Chargement des casernes…' : 'Aucune caserne pour l\'instant.'}</p>`;
+  return `<ul class="casernes">${centres.map((x) => `<li><button type="button" class="caserne${prefs.choisi && x.id === prefs.centre ? ' choisie' : ''}"
+    data-act="choisir-caserne" data-centre="${e(x.id)}" ${prefs.choisi && x.id === prefs.centre ? 'aria-current="true"' : ''}>${e(x.nom)}</button></li>`).join('')}</ul>`;
+}
+
+function choisirCaserne(id) {
+  if (!structure.centres[id]) return;
+  const change = id !== prefs.centre;
+  prefs.centre = id; prefs.choisi = true; sauver.prefs(prefs);
+  menuOuvert = false;
+  if (change) gestion = false;
+  // Changer de caserne ramène à l'accueil : l'écran ouvert appartenait à l'autre caserne.
+  if (change || route().ecran === 'accueil') aller('#'); else rendre({ garder: true });
+}
+
+// ---------- Menu burger ----------
+
+function basculerMenu(ouvrir) {
+  menuOuvert = ouvrir;
+  majMenu();
+  if (ouvrir) document.querySelector('#menu .caserne.choisie, #menu .caserne, #menu a')?.focus();
+  else document.getElementById('bouton-menu').focus();
+}
+
+function contenuMenu() {
+  const r = route();
+  const lien = (hash, ecran, texte) => `<a href="${hash}" class="${r.ecran === ecran ? 'actif' : ''}" ${r.ecran === ecran ? 'aria-current="page"' : ''}>${texte}</a>`;
+  const choisi = prefs.choisi && structure.centres[prefs.centre];
+  const m = session && session.moi;
+  return `<button type="button" class="menu-fermer" data-act="fermer-menu" aria-label="Fermer le menu">×</button>
+    <div class="menu-tete">${m ? `<strong>${e(m.prenom)} ${e(m.nom.toUpperCase())}</strong><small>${e(m.fonction)}</small>`
+    : agent ? `<strong>${e(agent.nom)}</strong><small>${e(agent.qualite)}</small>` : '<strong>Check-list SDS84</strong>'}</div>
+    <section class="menu-section">
+      <h2>Caserne</h2>
+      ${listeCasernes()}
+    </section>
+    ${choisi ? blocVehiculesMenu(r) : ''}
+    ${choisi ? `<section class="menu-section liens-menu">
+      ${lien('#', 'accueil', 'Accueil')}
+      ${voitPer() ? lien('#per', 'per', 'Péremptions') : ''}
+      ${mobilesHauts(prefs.centre).length ? lien('#mobiles', 'mobiles', 'Contenants mobiles') : ''}
+      ${lien('#types', 'types', 'Inventaires types')}
+      ${lien('#hist', 'hist', 'Historique')}
+      ${m && m.admin ? lien('#comptes', 'comptes', `Comptes${demandesEnAttente ? ` <span class="badge orange">${demandesEnAttente}</span>` : ''}`) : ''}
+      ${lien('#reglages', 'reglages', 'Réglages')}
+    </section>` : ''}
+    <p class="aide menu-pied">Version ${VERSION}</p>`;
+}
+
+/** Véhicules (et lieux de stockage) rattachés à la caserne choisie (demande de Louis). */
+function blocVehiculesMenu(r) {
+  const ouvert = r.ecran === 'inv' ? arbre.chemin(r.id)[0]?.id : '';
+  const lien = (v) => `<a href="#inv=${e(v.id)}" class="${v.id === ouvert ? 'actif' : ''}" ${v.id === ouvert ? 'aria-current="page"' : ''}>${e(v.nom) || '<em>Sans nom</em>'}</a>`;
+  const vecteurs = arbre.vecteurs(prefs.centre);
+  const lieux = arbre.lieux(prefs.centre);
+  return `<section class="menu-section liens-menu">
+      <h2>Véhicules</h2>
+      ${vecteurs.map(lien).join('') || '<p class="aide">Aucun véhicule dans cette caserne.</p>'}
+    </section>
+    ${lieux.length ? `<section class="menu-section liens-menu"><h2>Pharmacie et réserves</h2>${lieux.map(lien).join('')}</section>` : ''}`;
+}
+
+function majMenu() {
+  const hors = avecServeur() && !session;
+  const bouton = document.getElementById('bouton-menu');
+  const menu = document.getElementById('menu');
+  bouton.hidden = hors;
+  if (hors) menuOuvert = false;
+  bouton.setAttribute('aria-expanded', String(menuOuvert));
+  if (menuOuvert) menu.innerHTML = contenuMenu();
+  menu.hidden = !menuOuvert;
+  document.getElementById('voile').hidden = !menuOuvert;
+  document.body.classList.toggle('menu-ouvert', menuOuvert);
+}
+
+function surClicMenu(ev) {
+  const b = ev.target.closest('[data-act="choisir-caserne"]');
+  if (b) { choisirCaserne(b.dataset.centre); return; }
+  if (ev.target.closest('[data-act="fermer-menu"]')) { basculerMenu(false); return; }
+  const a = ev.target.closest('a');
+  if (a && (a.getAttribute('href') === location.hash || (a.getAttribute('href') === '#' && !location.hash))) basculerMenu(false);
+}
+
 function ecranAccueil() {
+  if (!prefs.choisi || !structure.centres[prefs.centre]) return ecranChoixCaserne();
   const centre = centreCourant();
   const c = ctx();
   const vecteurs = arbre.vecteurs(centre.id);
@@ -1635,7 +1777,7 @@ function ecranAccueil() {
     ${demandesEnAttente && session && session.moi.admin ? `<a class="alerte-peremption orange" href="#comptes"><strong>Comptes</strong> : ${pluriel(demandesEnAttente, 'demande d\'accès', 'demandes d\'accès')} à valider ›</a>` : ''}
     <div class="titre-ecran">
       <h1>Vecteurs</h1>
-      ${centres.length > 1 ? `<select data-act="centre" aria-label="Centre">${centres.map((x) => `<option value="${x.id}" ${x.id === centre.id ? 'selected' : ''}>${e(x.nom)}</option>`).join('')}</select>` : ''}
+      ${centres.length > 1 ? `<button type="button" class="bouton" data-act="ouvrir-menu">${e(centre.nom)} ▾</button>` : ''}
     </div>
     ${alertes.length && voitPer() ? `<a class="alerte-peremption ${perimes ? 'rouge' : 'orange'}" href="#per">
       <strong>Péremptions</strong> : ${[perimes ? pluriel(perimes, 'article périmé', 'articles périmés') : '', alertes.length - perimes ? `${alertes.length - perimes} à moins de ${c.seuil} jours` : ''].filter(Boolean).join(', ')} ›</a>` : ''}
@@ -2205,13 +2347,15 @@ function surClic(ev) {
   if (act === 'exporter') return telecharger();
   if (act === 'per-filtre') { filtrePer = cible.dataset.valeur; rendre({ garder: true }); return; }
   if (act === 'synchro') { lancerSynchro(); return; }
+  if (act === 'choisir-caserne') { choisirCaserne(cible.dataset.centre); return; }
+  if (act === 'ouvrir-menu') { basculerMenu(true); return; }
   if (act === 'deconnexion') {
     if (confirmer !== 'deconnexion') { confirmer = 'deconnexion'; rendre({ garder: true }); return; }
     confirmer = '';
     // On efface tout ce que l'appareil garde (données, dates, file non envoyée) : la personne suivante repart de zéro.
     toutEffacer();
     structure = normaliserStructure({}); etat = { verifs: {}, peremptions: {}, historique: [] }; brouillons = { jour: '', liste: {} };
-    prefs = { centre: '' }; reconstruire();
+    prefs = { centre: '', choisi: false }; menuAutoOuvert = false; reconstruire();
     finirSession('Vous êtes déconnecté.', 'ok'); return;
   }
   if (act === 'compte-valider') { actionCompte('validerCompte', cible.dataset.email); return; }
@@ -2283,7 +2427,7 @@ function surChangement(ev) {
   const t = ev.target;
   const act = t.dataset.act;
   if (!act) return;
-  if (act === 'centre') { prefs.centre = t.value; sauver.prefs(prefs); rendre(); return; }
+  if (act === 'centre') { choisirCaserne(t.value); return; }
   if ((act === 'importer' || act.startsWith('centre-') || act.startsWith('c-') || act.startsWith('art-')) && !peutModifier()) return;
   if (act === 'importer') return lireSauvegarde(t.files[0]);
   if (act === 'compte-fonction') { actionCompte('modifierCompte', t.dataset.email, { fonction: t.value }); return; }
@@ -2416,7 +2560,7 @@ function surEnvoi(ev) {
     case 'ajout-centre': {
       if (!nom) return;
       const id = nouvelId();
-      structure.centres[id] = normaliserCentre({ id, nom }); prefs.centre = id;
+      structure.centres[id] = normaliserCentre({ id, nom }); prefs.centre = id; prefs.choisi = true;
       sauver.structure(structure); sauver.prefs(prefs);
       mettreEnFile({ action: 'enregistrerCentre', centre: structure.centres[id] });
       avis = { texte: `Centre « ${nom} » ajouté.`, type: 'ok' }; rendre(); break;
