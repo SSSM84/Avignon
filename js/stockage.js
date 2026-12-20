@@ -95,6 +95,8 @@ export function importer(texte) {
   return {
     // Fichier d'ajout (ex. inventaires transcrits d'un armement type) : ses contenants s'ajoutent à ceux de l'appareil.
     ajout: d.ajout === true,
+    // Dates désignées par les noms : { vecteur: 'VLM 1', lignes: [{ chemin: [...], article, date }] }.
+    datesParNom: d.peremptionsParNom && Array.isArray(d.peremptionsParNom.lignes) ? { vecteur: String(d.peremptionsParNom.vecteur || ''), lignes: d.peremptionsParNom.lignes } : null,
     structure: normaliserStructure(d.structure),
     etat: { verifs: e.verifs || {}, peremptions: e.peremptions || {}, historique: Array.isArray(e.historique) ? e.historique : [] },
   };

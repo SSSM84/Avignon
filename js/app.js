@@ -2,10 +2,11 @@
 // comme dans MySMUR), liste à cocher avec quantités et péremptions, gestion de la structure, vue transversale
 // des péremptions, historique et réglages.
 
-import { jour, analyserDate, afficherDate, etatPeremption } from './dates.js';
+import { jour, analyserDate, afficherDate, etatPeremption, dateValide } from './dates.js';
 import {
   Arbre, CATEGORIES, nouvelId, normaliser, aCocher, suiviPeremption, attendue, articleIncomplet,
   bilan, apresValidation, alertesPeremption, verifsParScelle, sousScelle, articlesDeVue, reordonnerPartie, cleVueArticle, datePeremption, verifEnCours, vuesDe, majVue, supprimerVue,
+  placerDatesParNom, nomComparable,
 } from './arbre.js';
 import { charger, sauver, ajouterAFile, mettreToutEnFile, exporter, importer, normaliserStructure, normaliserCentre, toutEffacer } from './stockage.js';
 import { synchroniser, avecServeur, prechargerPhotos, obtenirPhoto, appelerApi, appelerConnecte, SessionRefusee } from './synchro.js';
@@ -20,7 +21,7 @@ import {
   exemplairesReels, racineExemplaire, LIBELLES, numeroterExemplaires, estExemplaireNumerote,
 } from './types.js';
 
-export const VERSION = '0.12.3';
+export const VERSION = '0.12.4';
 const QUALITES = ['Infirmier', 'Médecin', 'Sapeur-pompier', 'Pharmacien', 'Autre'];
 
 let structure; let etat; let brouillons; let agent; let prefs; let arbre;
@@ -2030,7 +2031,35 @@ function ajouterDepuisFichier(d) {
   });
   sauver.structure(structure); reconstruire();
   const vecteurs = nouveaux.filter((c) => c.categorie === 'primaire' && !c.parent).map((c) => c.nom);
-  avis = { texte: `${pluriel(nouveaux.length, 'contenant')} ajouté${nouveaux.length > 1 ? 's' : ''} à ${centreCourant().nom}${vecteurs.length ? ` (${vecteurs.join(', ')})` : ''}.`, type: 'ok' };
+  const texte = `${pluriel(nouveaux.length, 'contenant')} ajouté${nouveaux.length > 1 ? 's' : ''} à ${centreCourant().nom}${vecteurs.length ? ` (${vecteurs.join(', ')})` : ''}.`;
+  avis = { texte, type: 'ok' };
+  if (d.datesParNom) appliquerDatesParNom(d.datesParNom, nouveaux.length ? texte : '');
+}
+
+/** Dates de péremption d'un fichier, retrouvées par les noms (vecteur › contenants › article) dans le centre choisi. */
+function appliquerDatesParNom({ vecteur, lignes }, avant) {
+  if (!voitPer()) { avis = { texte: `${avant} Dates de péremption non reprises : votre compte n'y a pas accès.`, type: 'attention' }; return; }
+  const v = arbre.racines(prefs.centre).find((x) => nomComparable(x.nom) === nomComparable(vecteur));
+  if (!v) { avis = { texte: `${avant} Dates non reprises : « ${vecteur} » n'existe pas dans ${centreCourant().nom}.`, type: 'attention' }; return; }
+  const { trouves, manquants } = placerDatesParNom(arbre, v.id, lignes);
+  const maintenant = new Date().toISOString();
+  let changees = 0;
+  for (const x of trouves) {
+    const date = dateValide(String(x.date)) ? String(x.date) : analyserDate(String(x.date));
+    if (!date) { manquants.push(x); continue; }
+    const cle = `${x.contenant}/${x.article}`;
+    if ((etat.peremptions[cle] || {}).date === date) continue;
+    etat.peremptions[cle] = { date, maj: maintenant, agent: nomAgent() };
+    mettreEnFile({ action: 'majPeremption', contenant: x.contenant, article: x.article, agent: nomAgent(), detail: { nom: x.nom, peremption: date } });
+    changees++;
+  }
+  sauver.etat(etat);
+  if (manquants.length) console.warn('Dates sans article correspondant :', manquants);
+  const liste = manquants.slice(0, 5).map((l) => `« ${l.article} »`).join(', ');
+  avis = {
+    texte: `${avant ? `${avant} ` : ''}${v.nom} : ${pluriel(changees, 'date de péremption mise', 'dates de péremption mises')} à jour${trouves.length > changees ? ` (${trouves.length - changees} déjà à jour)` : ''}.${manquants.length ? ` ${pluriel(manquants.length, 'ligne')} sans article correspondant : ${liste}${manquants.length > 5 ? '…' : ''}.` : ''}`,
+    type: manquants.length ? 'attention' : 'ok',
+  };
 }
 
 function lireSauvegarde(fichier) {

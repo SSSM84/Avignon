@@ -353,3 +353,33 @@ export function sousScelle(arbre, c, ctx) {
   const listes = arbre.descendants(c.id).filter((d) => aCocher(d).length && !arbre.dansUnModele(d.id));
   return listes.length > 0 && listes.every((d) => verifScellee(verifEnCours(etat.verifs[d.id], aujourdhui, periodicite)));
 }
+
+/** Nom comparable : sans accents, casse ni espaces superflus (« Sac adulte » = « SAC  ADULTE »). */
+export const nomComparable = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+
+/**
+ * Dates de péremption désignées par les noms (fichier préparé hors de l'appli, ex. tableau de suivi) :
+ * lignes [{ chemin: ['Sac adulte', 'Ampoulier VLI'], article: 'Atropine 1 mg inj', date: '2027-05' }],
+ * chemin compté depuis la racine `idRacine`. Renvoie les articles trouvés et les lignes restées sans article.
+ */
+export function placerDatesParNom(arbre, idRacine, lignes) {
+  const trouves = [];
+  const manquants = [];
+  for (const l of lignes || []) {
+    let c = arbre.contenant(idRacine);
+    for (const nom of l.chemin || []) {
+      if (!c) break;
+      c = arbre.enfants(c.id).find((x) => nomComparable(x.nom) === nomComparable(nom)) || null;
+    }
+    // Contenant déplacé ailleurs dans le vecteur : on le retrouve par son nom s'il est unique.
+    if (!c && (l.chemin || []).length) {
+      const dernier = nomComparable(l.chemin[l.chemin.length - 1]);
+      const memes = arbre.descendants(idRacine).filter((x) => nomComparable(x.nom) === dernier);
+      if (memes.length === 1) [c] = memes;
+    }
+    const a = c && aCocher(c).find((x) => nomComparable(x.nom) === nomComparable(l.article));
+    if (a && l.date) trouves.push({ contenant: c.id, article: a.id, nom: a.nom, date: l.date });
+    else manquants.push(l);
+  }
+  return { trouves, manquants };
+}

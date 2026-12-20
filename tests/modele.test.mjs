@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { analyserDate, afficherDate, joursRestants, etatPeremption, dateValide } from '../js/dates.js';
-import { Arbre, bilan, apresValidation, articleIncomplet, alertesPeremption, normaliser, verifEnCours } from '../js/arbre.js';
+import { Arbre, bilan, apresValidation, articleIncomplet, alertesPeremption, normaliser, verifEnCours, placerDatesParNom } from '../js/arbre.js';
 
 const AUJ = '2026-11-29';
 
@@ -146,4 +146,22 @@ test('scellé : cadenas seulement si tout le contenu a été validé par le scel
   const [x] = verifsParScelle(arbre, C.sacaaaa1, { ...ctx, etat: { ...ctx.etat, verifs: {} } });
   ctx.etat.verifs.pocheaa1 = { date: '2026-12-20T09:00:00', agent: 'X', manquants: [], remarque: x.remarque }; // relu du serveur
   assert.equal(sousScelle(arbre, C.sacaaaa1, ctx), true);
+});
+
+test('dates de péremption désignées par les noms (accents et casse ignorés)', () => {
+  const c = (id, parent, nom, articles = []) => normaliser({ id, parent, nom, categorie: parent ? 'mobile' : 'primaire', articles });
+  const a = new Arbre({
+    vlm001: c('vlm001', '', 'VLM 1'),
+    sac001: c('sac001', 'vlm001', 'Sac adulte'),
+    amp001: c('amp001', 'sac001', 'Ampoulier VLI', [{ id: 'art001', nom: 'Atropine 1 mg inj', peremption: true }, { id: 'sep001', nom: 'Titre', separateur: true }]),
+  });
+  const r = placerDatesParNom(a, 'vlm001', [
+    { chemin: ['SAC ADULTE', 'Ampoulier  VLI'], article: 'atropine 1 mg INJ', date: '2027-05' },
+    { chemin: ['Sac adulte', 'Ampoulier VLI'], article: 'Titre', date: '2027-05' },
+    { chemin: ['Sac pédiatrique'], article: 'Atropine 1 mg inj', date: '2027-05' },
+    { chemin: ['Ailleurs', 'Ampoulier VLI'], article: 'Atropine 1 mg inj', date: '2027-06' },
+  ]);
+  assert.deepEqual(r.trouves.map((x) => x.date), ['2027-05', '2027-06']);
+  assert.deepEqual(r.trouves[0], { contenant: 'amp001', article: 'art001', nom: 'Atropine 1 mg inj', date: '2027-05' });
+  assert.equal(r.manquants.length, 2);
 });
