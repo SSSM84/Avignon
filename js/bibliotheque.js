@@ -5,6 +5,7 @@
 
 import { appelerConnecte } from './synchro.js';
 import { recadrerPhoto } from './recadrage.js';
+import { Photos } from './photos.js';
 
 const pagesBibliotheque = new Map(); // dossier → réponse du serveur (pages ajoutées les unes aux autres)
 let dossierBibliotheque = ''; // dernier dossier ouvert : on y revient la fois suivante
@@ -50,10 +51,16 @@ export function choisirDansBibliotheque(options = {}) {
 
   async function ouvrir(dossier, { forcer = false } = {}) {
     if (!forcer && pagesBibliotheque.has(dossier)) { courant = pagesBibliotheque.get(dossier); message = ''; afficher(); return; }
+    // Dossier déjà ouvert sur cet appareil : aperçus gardés en cache, affichés sans attendre (↻ pour actualiser).
+    const garde = forcer ? null : await Photos.lire(`biblio:${dossier}`);
+    if (garde && garde.dossier) {
+      pagesBibliotheque.set(dossier, garde); courant = garde; dossierBibliotheque = garde.dossier.id; message = ''; afficher(); return;
+    }
     occupe = true; message = 'Chargement des aperçus…'; afficher();
     try {
       const r = await demanderBibliotheque(dossier ? { dossier } : {});
       pagesBibliotheque.set(dossier, r); if (!dossier) pagesBibliotheque.set(r.dossier.id, r);
+      Photos.ecrire(`biblio:${dossier}`, r); if (!dossier) Photos.ecrire(`biblio:${r.dossier.id}`, r);
       courant = r; dossierBibliotheque = r.dossier.id; message = '';
     } catch (err) { message = `Bibliothèque indisponible : ${err.message}`; }
     occupe = false; afficher();
@@ -80,18 +87,21 @@ export function choisirDansBibliotheque(options = {}) {
         try {
           const r = await demanderBibliotheque({ dossier: courant.dossier.id, suite: courant.suite });
           courant = { ...courant, images: [...courant.images, ...r.images], suite: r.suite };
-          pagesBibliotheque.set(courant.dossier.id, courant); message = '';
+          pagesBibliotheque.set(courant.dossier.id, courant); Photos.ecrire(`biblio:${courant.dossier.id}`, courant); message = '';
         } catch (err) { message = `Bibliothèque indisponible : ${err.message}`; }
         occupe = false; afficher(); return;
       }
       if (t.dataset.image) {
         occupe = true; message = 'Ouverture de la photo…'; afficher();
-        let photo = '';
-        try {
-          const r = await appelerConnecte({ action: 'lireBibliotheque', id: t.dataset.image });
-          if (!r || !r.ok) throw new Error((r && r.erreur) || 'Photo indisponible');
-          photo = r.photo;
-        } catch (err) { message = `Photo indisponible : ${err.message}`; }
+        let photo = await Photos.lire(`biblio-photo:${t.dataset.image}`); // photo déjà ouverte sur cet appareil
+        if (!photo) {
+          try {
+            const r = await appelerConnecte({ action: 'lireBibliotheque', id: t.dataset.image });
+            if (!r || !r.ok) throw new Error((r && r.erreur) || 'Photo indisponible');
+            photo = r.photo;
+            Photos.ecrire(`biblio-photo:${t.dataset.image}`, photo);
+          } catch (err) { message = `Photo indisponible : ${err.message}`; }
+        }
         occupe = false; afficher();
         if (!photo) return;
         try {

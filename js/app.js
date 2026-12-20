@@ -8,7 +8,7 @@ import {
   bilan, apresValidation, alertesPeremption, verifsParScelle, articlesDeVue, reordonnerPartie, cleVueArticle, datePeremption, verifEnCours, vuesDe, majVue, supprimerVue,
 } from './arbre.js';
 import { charger, sauver, ajouterAFile, mettreToutEnFile, exporter, importer, normaliserStructure, normaliserCentre, toutEffacer } from './stockage.js';
-import { synchroniser, avecServeur, prechargerPhotos, appelerApi, appelerConnecte, SessionRefusee } from './synchro.js';
+import { synchroniser, avecServeur, prechargerPhotos, obtenirPhoto, appelerApi, appelerConnecte, SessionRefusee } from './synchro.js';
 import { Photos, photosDe, estLocale } from './photos.js';
 import { recadrerPhoto } from './recadrage.js';
 import { choisirDansBibliotheque } from './bibliotheque.js';
@@ -20,7 +20,7 @@ import {
   exemplairesReels, racineExemplaire, LIBELLES, numeroterExemplaires, estExemplaireNumerote,
 } from './types.js';
 
-export const VERSION = '0.12.0';
+export const VERSION = '0.12.1';
 const QUALITES = ['Infirmier', 'Médecin', 'Sapeur-pompier', 'Pharmacien', 'Autre'];
 
 let structure; let etat; let brouillons; let agent; let prefs; let arbre;
@@ -49,6 +49,8 @@ const zone = document.getElementById('zone');
 // ---------- Démarrage ----------
 
 function demarrer() {
+  // Photos et données gardées sur l'appareil : on demande au navigateur de ne pas les effacer pour faire de la place.
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
   const s = charger.structure();
   if (s) { structure = normaliserStructure(s); etat = charger.etat(); } else if (avecServeur()) {
     // Branché sur le serveur : on part vide, la première synchronisation apporte les données.
@@ -160,7 +162,7 @@ function lancerSynchro() {
     sauver.structure(structure); sauver.etat(etat);
     if (!structure.centres[prefs.centre]) { prefs.centre = Object.keys(structure.centres)[0] || ''; sauver.prefs(prefs); }
     reconstruire();
-    prechargerPhotos(new Set(photosDe(structure.contenants))).then(() => afficherPhotos());
+    prechargerPhotos(new Set(photosDe(structure.contenants)), afficherPhoto);
     // On ne redessine pas sous les doigts de quelqu'un qui tape.
     const saisie = document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName);
     if (change && !saisie) rendre({ garder: true }); else majEntete();
@@ -932,13 +934,23 @@ function outilsPhoto(c) {
 }
 
 /** Remplit les images après le rendu (IndexedDB est asynchrone). */
+/** Une photo vient d'arriver sur l'appareil : on la met en place là où elle est affichée. */
+function afficherPhoto(id) {
+  const v = Photos.enMemoire(id);
+  if (!v) return;
+  document.querySelectorAll('#zone img[data-photo], #menu img[data-photo]').forEach((img) => {
+    if (img.dataset.photo === id) { img.src = v; img.classList.remove('attente', 'absente'); }
+  });
+}
+
 function afficherPhotos() {
   document.querySelectorAll('#zone img[data-photo], #menu img[data-photo]').forEach((img) => {
     const id = img.dataset.photo;
     const v = Photos.enMemoire(id);
     if (v) { img.src = v; return; }
     img.classList.add('attente');
-    Photos.lire(id).then((d) => { if (d) { img.src = d; img.classList.remove('attente'); } else img.classList.add('absente'); });
+    // Gardée sur l'appareil, sinon téléchargée tout de suite (et gardée) : on n'attend pas le préchargement complet.
+    obtenirPhoto(id).then((d) => { if (d) { img.src = d; img.classList.remove('attente', 'absente'); } else img.classList.add('absente'); });
   });
 }
 

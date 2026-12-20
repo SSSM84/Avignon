@@ -73,17 +73,43 @@ async function envoyerPhotos() {
   return traductions;
 }
 
-/** Télécharge les photos qui manquent pour le hors ligne, puis oublie celles qui ne servent plus. */
-export async function prechargerPhotos(utiles) {
-  const presentes = new Set(await Photos.cles());
-  for (const id of utiles) {
-    if (presentes.has(id) || estLocale(id)) continue;
-    try {
-      const r = await appeler({ action: 'lirePhoto', id });
-      if (r && r.ok && r.photo) await Photos.ecrire(id, r.photo);
-    } catch (e) { /* réessayé à la prochaine synchronisation */ }
+const enTelechargement = new Map(); // id → promesse : une photo demandée deux fois n'est téléchargée qu'une fois
+
+/**
+ * Photo d'un contenant : celle gardée sur l'appareil (IndexedDB), sinon téléchargée une fois depuis Drive puis gardée.
+ * Rend la data: URL, ou '' (pas de réseau, photo absente).
+ */
+export async function obtenirPhoto(id) {
+  if (!id) return '';
+  const locale = await Photos.lire(id);
+  if (locale || estLocale(id) || !avecServeur() || !charger.session()) return locale;
+  if (!enTelechargement.has(id)) {
+    enTelechargement.set(id, appeler({ action: 'lirePhoto', id })
+      .then(async (r) => { if (r && r.ok && r.photo) { await Photos.ecrire(id, r.photo); return r.photo; } return ''; })
+      .catch(() => '')
+      .finally(() => enTelechargement.delete(id)));
   }
-  for (const id of presentes) if (!utiles.has(id) && !estLocale(id)) await Photos.supprimer(id);
+  return enTelechargement.get(id);
+}
+
+/** Clés du stockage des photos qui ne sont pas des photos de contenants (cache de la bibliothèque) : jamais purgées ici. */
+const horsStructure = (cle) => String(cle).startsWith('biblio');
+
+/**
+ * Garde sur l'appareil toutes les photos de la structure, pour le hors ligne (3 téléchargements à la fois),
+ * puis oublie celles qui ne servent plus. `apresChaque` est appelé à chaque photo arrivée (affichage au fil de l'eau).
+ */
+export async function prechargerPhotos(utiles, apresChaque = () => {}) {
+  const presentes = new Set(await Photos.cles());
+  const manquantes = [...utiles].filter((id) => !presentes.has(id) && !estLocale(id));
+  const travailler = async () => {
+    while (manquantes.length) {
+      const id = manquantes.shift();
+      if (await obtenirPhoto(id)) apresChaque(id); // échec : réessayé à la prochaine synchronisation
+    }
+  };
+  await Promise.all([travailler(), travailler(), travailler()]);
+  for (const id of presentes) if (!utiles.has(id) && !estLocale(id) && !horsStructure(id)) await Photos.supprimer(id);
 }
 
 export function synchroniser() {
