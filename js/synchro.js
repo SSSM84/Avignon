@@ -17,8 +17,14 @@ export function appelerApi(requete) {
   if (window.google && google.script && google.script.run) {
     return new Promise((ok, ko) => google.script.run.withSuccessHandler(ok).withFailureHandler(ko).api(requete));
   }
-  return fetch(URL_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(requete) })
-    .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); });
+  return fetch(URL_API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(requete), redirect: 'follow' })
+    .catch(() => {
+      // « Failed to fetch » : réponse sans autorisation CORS, presque toujours une page Google au lieu du JSON
+      // (déploiement pas ouvert à « Tout le monde », URL d'un ancien déploiement, ou erreur du script).
+      throw new Error(navigator.onLine ? 'Serveur injoignable : vérifiez que le déploiement Apps Script est ouvert à « Tout le monde » et que l\'adresse /exec est la bonne.' : 'Pas de réseau.');
+    })
+    .then((r) => { if (!r.ok) throw new Error(`Serveur : erreur HTTP ${r.status}`); return r.json(); })
+    .catch((err) => { throw err instanceof SyntaxError ? new Error('Le serveur a répondu une page au lieu des données : vérifiez le déploiement Apps Script.') : err; });
 }
 
 /** Erreur levée quand le serveur refuse la session (jeton expiré, compte désactivé) : l'appli redemande la connexion. */
