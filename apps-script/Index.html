@@ -265,6 +265,25 @@ ul.comptes .actions { margin-top: 4px; }
 .reglages-compte { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .reglages-compte .case { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-weight: 400; }
 
+/* Dotation pharmacie (import PharmSap) */
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.recherche input { width: 100%; font: inherit; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--bord); background: var(--surface); color: var(--texte); margin: 0 0 6px; }
+.produit { margin: 8px 0; padding: 10px 12px; }
+.produit summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; cursor: pointer; list-style: none; }
+.produit summary::-webkit-details-marker { display: none; }
+.produit-nom { flex: 1 1 220px; min-width: 0; }
+.produit-nom small { display: block; color: var(--doux); font-size: .8rem; }
+.produit-stock { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lots { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: .9rem; font-variant-numeric: tabular-nums; }
+.lots th, .lots td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--bord); }
+.lots td:last-child, .lots th:last-child { text-align: right; }
+.lots tr.perime td { color: var(--rouge); }
+.lots tr.perime td:first-child { box-shadow: inset 3px 0 var(--rouge); }
+.lots tr.proche td:first-child { box-shadow: inset 3px 0 var(--orange); }
+.lots .per-date { font-size: .8rem; }
+.apercu { margin-top: 10px; }
+@media print { .produit { break-inside: avoid; } .produit .lots { display: table; } }
+
 </style>
 </head>
 <body>
@@ -358,6 +377,175 @@ function etatPeremption(iso, seuil = 30, aujourdhui = jour()) {
   if (jours <= seuil) return { niveau: 'proche', texte: jours === 0 ? 'Expire aujourd\'hui' : `Expire dans ${jours} j`, jours };
   return { niveau: 'ok', texte: '', jours };
 }
+
+// ===== js/pharmacie.js =====
+// Dotation pharmacie : base des produits et des lots, importée de PharmSap (logiciel pharmacie du SDIS,
+// écran « Traçabilité / Inventaire »). Fonctions pures, sans DOM : lecture de l'export, regroupement par produit.
+//
+// Deux formes d'export sont reconnues :
+//   1. un tableau à tabulations (ou points-virgules) avec sa ligne d'en-tête : copie depuis Excel, ou fichier CSV/TSV ;
+//   2. la copie directe de la page web PharmSap : une cellule par ligne, des lignes de tabulations entre elles,
+//      les cellules vides ne laissant aucune trace fiable. On reconnaît alors chaque champ à sa forme
+//      (date JJ/MM/AAAA, prix à 4 décimales, « LISTE I », nomenclature « 56.01 FT »…).
+//
+// Une ligne = un lot d'un produit dans un lieu PharmSap (ex. « AVIGNON VLM N° 1 »).
+
+
+const DATE_FR = /^(\d{2})\/(\d{2})\/(\d{4})$/;
+const DECIMAL4 = /^-?\d+,\d{3,4}$/;
+const ENTIER = /^-?\d+$/;
+const TABLEAU = /^(LISTE\b|PAS DE LISTE|HORS LISTE|STUP)/i;
+const NOMENCLATURE = /^\d{2}\.\d{2}\b/;
+const LETTRE = /[A-Za-zÀ-ÿ]/;
+
+/** « 31/12/2026 » → « 2026-12-31 » ('' si illisible ou impossible, ex. 31/02). */
+function dateIso(texte) {
+  const m = DATE_FR.exec(String(texte || '').trim());
+  if (!m) return '';
+  const [, j, mo, a] = m.map(Number);
+  if (mo < 1 || mo > 12 || j < 1 || j > new Date(a, mo, 0).getDate()) return '';
+  return `${m[3]}-${m[2]}-${m[1]}`;
+}
+
+/** « 1,2859 » → 1.2859 ; vide ou illisible → null. */
+function nombre(texte) {
+  const t = String(texte ?? '').trim().replace(/\s/g, '').replace(',', '.');
+  if (!t || !/^-?\d+(\.\d+)?$/.test(t)) return null;
+  return Number(t);
+}
+
+const sansAccents = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+// En-têtes PharmSap (sans accents ni ponctuation) → champ de la base.
+const COLONNES = {
+  lieux: 'lieu', produit: 'produit', date: 'peremption', 'n lot serie': 'lot', qte: 'quantite', 'n lot gaz': 'lotGaz',
+  pmp: 'pmp', 'prix d achat': 'prix', 'stock mini': 'stockMini', 'stock maxi': 'stockMaxi', etat: 'etat',
+  famille: 'famille', 'sous famille': 'sousFamille', 'lib dci': 'dci', 'lib tableau': 'liste', 'code produit psion': 'code',
+};
+
+/** Ligne propre et typée (tout champ inconnu est perdu). */
+function normaliserLigne(l) {
+  const texte = (v, max = 120) => String(v ?? '').trim().replace(/\s+/g, ' ').slice(0, max);
+  const n = (v) => (typeof v === 'number' ? v : nombre(v));
+  const per = /^\d{4}-\d{2}-\d{2}$/.test(String(l.peremption || '')) ? String(l.peremption) : dateIso(l.peremption);
+  return {
+    lieu: texte(l.lieu, 80), produit: texte(l.produit, 160), code: texte(l.code, 40),
+    dci: texte(l.dci), liste: texte(l.liste, 40), famille: texte(l.famille, 60), sousFamille: texte(l.sousFamille),
+    peremption: per, lot: texte(l.lot, 40), quantite: n(l.quantite) ?? 0,
+    stockMini: n(l.stockMini), stockMaxi: n(l.stockMaxi), pmp: n(l.pmp), prix: n(l.prix),
+  };
+}
+
+/** Forme 1 : tableau avec en-tête. Renvoie null si le texte n'en est pas un. */
+function lireTableau(lignes) {
+  for (let i = 0; i < Math.min(lignes.length, 30); i++) {
+    const sep = lignes[i].includes('\t') ? '\t' : ';';
+    const tete = lignes[i].split(sep).map(sansAccents);
+    if (!tete.includes('produit') || tete.length < 5) continue;
+    const champs = tete.map((t) => COLONNES[t] || (t === 'lieu' ? 'lieuCode' : ''));
+    if (!champs.includes('peremption') && !champs.includes('quantite')) continue;
+    return lignes.slice(i + 1).map((l) => l.split(sep)).filter((cells) => cells.length >= 5).map((cells) => {
+      const o = {};
+      champs.forEach((c, k) => { if (c && o[c] === undefined) o[c] = (cells[k] || '').trim(); });
+      return o;
+    }).filter((o) => o.produit);
+  }
+  return null;
+}
+
+/** Début d'enregistrement de la copie web : lieu, produit, puis date de péremption. */
+const debut = (t, j) => LETTRE.test(t[j] || '') && t[j] !== '#####' && LETTRE.test(t[j + 1] || '') && DATE_FR.test(t[j + 2] || '');
+
+/** Forme 2 : copie de la page web, une cellule par ligne. */
+function lireCopieWeb(lignes) {
+  const t = lignes.map((l) => l.trim()).filter((l) => l && l !== 'none');
+  const debuts = [];
+  for (let j = 0; j < t.length - 2; j++) if (debut(t, j)) { debuts.push(j); j += 2; }
+  return debuts.map((d, k) => {
+    const r = t.slice(d, k + 1 < debuts.length ? debuts[k + 1] : t.length);
+    const o = { lieu: r[0], produit: r[1], peremption: r[2] };
+    const iPmp = r.findIndex((x, i) => i > 2 && DECIMAL4.test(x));
+    const avant = iPmp > 0 ? r.slice(3, iPmp) : r.slice(3, 5);
+    // Entre la date et le PMP : [lot] quantité [lot gaz]. Un lot peut n'être fait que de chiffres (ex. 816).
+    if (avant.length >= 2) { o.lot = avant[0]; o.quantite = avant[1]; } else { o.quantite = avant[0]; }
+    if (iPmp > 0) {
+      o.pmp = r[iPmp];
+      let i = iPmp + 1;
+      if (DECIMAL4.test(r[i] || '')) o.prix = r[i++];
+      if (ENTIER.test(r[i] || '')) o.stockMini = r[i++];
+      if (ENTIER.test(r[i] || '')) o.stockMaxi = r[i++];
+    }
+    const iTab = r.findIndex((x, i) => i > 2 && TABLEAU.test(x));
+    const iNom = r.findIndex((x, i) => i > 2 && NOMENCLATURE.test(x));
+    if (iTab > 0) {
+      o.liste = r[iTab];
+      if (r[iTab + 1] && !LETTRE.test(r[iTab + 1])) o.code = r[iTab + 1];
+    }
+    if (iNom > 0) {
+      if (LETTRE.test(r[iNom - 2] || '') && r[iNom - 2] !== '#####') o.famille = r[iNom - 2];
+      if (LETTRE.test(r[iNom - 1] || '')) o.sousFamille = r[iNom - 1];
+      // La DCI est la dernière cellule à lettres avant le tableau (après nomenclature et imputation).
+      if (iTab > iNom + 2 && LETTRE.test(r[iTab - 1])) o.dci = r[iTab - 1];
+    }
+    return o;
+  });
+}
+
+/**
+ * Lit un export PharmSap collé ou chargé. Renvoie { lignes, ignorees } ; `ignorees` compte les lignes
+ * sans produit ou sans date lisible.
+ */
+function analyserExport(texte) {
+  const lignes = String(texte || '').replace(/\r\n?/g, '\n').split('\n');
+  const brutes = lireTableau(lignes) || lireCopieWeb(lignes);
+  const propres = brutes.map(normaliserLigne);
+  const bonnes = propres.filter((l) => l.produit && l.lieu);
+  return { lignes: bonnes, ignorees: propres.length - bonnes.length, sansDate: bonnes.filter((l) => !l.peremption).length };
+}
+
+/** Clé d'un produit : son code PharmSap (Psion), sinon son nom. */
+const cleProduit = (l) => (l.code ? `c:${l.code}` : `n:${sansAccents(l.produit)}`);
+
+/**
+ * Regroupe les lots par produit. Pour chaque produit : total, quantité encore valable, état de chaque lot,
+ * prochain lot à périmer, écart au stock mini de PharmSap (sur la seule quantité valable).
+ */
+function produitsDe(lignes, { seuil = 30, aujourdhui = jour() } = {}) {
+  const produits = new Map();
+  lignes.forEach((l) => {
+    const cle = cleProduit(l);
+    if (!produits.has(cle)) {
+      produits.set(cle, { cle, nom: l.produit, code: l.code, dci: l.dci, liste: l.liste, famille: l.famille, sousFamille: l.sousFamille,
+        stockMini: l.stockMini, stockMaxi: l.stockMaxi, lots: [], total: 0, valable: 0, perimes: 0, proches: 0 });
+    }
+    const p = produits.get(cle);
+    const etat = etatPeremption(l.peremption, seuil, aujourdhui);
+    p.lots.push({ lot: l.lot, peremption: l.peremption, quantite: l.quantite, pmp: l.pmp, prix: l.prix, etat });
+    if (l.quantite > 0) {
+      p.total += l.quantite;
+      if (etat.niveau === 'perime') p.perimes += l.quantite; else p.valable += l.quantite;
+      if (etat.niveau === 'proche') p.proches += l.quantite;
+    }
+    ['dci', 'liste', 'famille', 'sousFamille'].forEach((k) => { if (!p[k] && l[k]) p[k] = l[k]; });
+    if (p.stockMini == null && l.stockMini != null) p.stockMini = l.stockMini;
+    if (p.stockMaxi == null && l.stockMaxi != null) p.stockMaxi = l.stockMaxi;
+  });
+  return [...produits.values()].map((p) => {
+    p.lots.sort((a, b) => (a.peremption || '9999').localeCompare(b.peremption || '9999'));
+    p.prochain = p.lots.find((x) => x.quantite > 0 && x.etat.niveau !== 'perime') || null;
+    p.manque = p.stockMini ? Math.max(0, p.stockMini - p.valable) : 0;
+    return p;
+  }).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+}
+
+/** Lieux PharmSap présents dans les lignes, triés. */
+const lieuxDe = (lignes) => [...new Set(lignes.map((l) => l.lieu))].sort((a, b) => a.localeCompare(b, 'fr'));
+
+/** Copie sans lots ni dates : ce que voit un compte qui n'a pas accès aux péremptions. */
+const sansPeremptions = (lignes) => lignes.map((l) => ({ ...l, peremption: '', lot: '' }));
+
+/** Noms de produits distincts (catalogue proposé quand on nomme un article). */
+const catalogue = (lignes) => [...new Set(lignes.map((l) => l.produit))].sort((a, b) => a.localeCompare(b, 'fr'));
 
 // ===== js/arbre.js =====
 // Arbre récursif de contenants. Repris de MySMUR (enfants, chemin, descendants, primaireDe, bilan,
@@ -828,7 +1016,7 @@ function repercuterEnChaine(t, m, choisis = exemplairesDe(t, m.id)) {
 
 
 const PREFIXE = 'sds84_v1_';
-const CLES = { structure: 'structure', etat: 'etat', brouillons: 'brouillons', file: 'file', agent: 'agent', prefs: 'prefs', synchro: 'synchro', session: 'session' };
+const CLES = { structure: 'structure', etat: 'etat', brouillons: 'brouillons', file: 'file', agent: 'agent', prefs: 'prefs', synchro: 'synchro', session: 'session', pharmacie: 'pharmacie' };
 
 function lire(cle, defaut) {
   try { return JSON.parse(localStorage.getItem(PREFIXE + cle)) || defaut; } catch (e) { return defaut; }
@@ -867,6 +1055,7 @@ const charger = {
   prefs: () => lire(CLES.prefs, { centre: '' }),
   derniereSynchro: () => lire(CLES.synchro, ''),
   session: () => lire(CLES.session, null), // { jeton, moi } : compte connecté (mode serveur)
+  pharmacie: () => { const p = lire(CLES.pharmacie, {}); return { lieux: Array.isArray(p.lieux) ? p.lieux : [] }; }, // dotation PharmSap
 };
 
 const sauver = {
@@ -878,6 +1067,7 @@ const sauver = {
   prefs: (v) => ecrire(CLES.prefs, v),
   derniereSynchro: (v) => ecrire(CLES.synchro, v),
   session: (v) => ecrire(CLES.session, v),
+  pharmacie: (v) => ecrire(CLES.pharmacie, v),
 };
 
 /** Ajoute une saisie à la file d'attente ; false si la mémoire de l'appareil est pleine. */
@@ -1238,7 +1428,7 @@ function synchroniser() {
     if (!l || !l.ok) throw new Error((l && l.erreur) || 'Lecture refusée');
     sauver.derniereSynchro(new Date().toISOString());
     if (l.jeton && charger.session()) sauver.session({ jeton: l.jeton, moi: l.moi }); // session prolongée, droits à jour
-    return { donnees: { structure: l.structure, etat: l.etat }, refuses, traductions, moi: l.moi, demandes: l.demandes || 0 };
+    return { donnees: { structure: l.structure, etat: l.etat, pharmacie: l.pharmacie || null }, refuses, traductions, moi: l.moi, demandes: l.demandes || 0 };
   })().finally(() => { enCours = null; });
   return enCours;
 }
@@ -1249,7 +1439,7 @@ function synchroniser() {
 // des péremptions, historique et réglages.
 
 
-const VERSION = '0.6.0';
+const VERSION = '0.7.0';
 const QUALITES = ['Infirmier', 'Médecin', 'Sapeur-pompier', 'Pharmacien', 'Autre'];
 
 let structure; let etat; let brouillons; let agent; let prefs; let arbre;
@@ -1264,6 +1454,8 @@ let confirmer = '';
 let avis = null; // { texte, type }
 let menuOuvert = false; // menu burger
 let menuAutoOuvert = false; // ouvert une fois tout seul tant que la caserne n'est pas choisie
+let pharmacie = { lieux: [] }; // dotation pharmacie importée de PharmSap : [{ centre, lieu, importeLe, importePar, lignes }]
+let pharma = { lieu: '', filtre: 'tout', apercu: null, envoi: false }; // écran Dotation pharmacie
 const zone = document.getElementById('zone');
 
 // ---------- Démarrage ----------
@@ -1280,6 +1472,7 @@ function demarrer() {
     sauver.structure(structure); sauver.etat(etat);
   }
   brouillons = charger.brouillons();
+  pharmacie = charger.pharmacie();
   session = avecServeur() ? charger.session() : null;
   agent = avecServeur() ? agentDeSession() : charger.agent();
   prefs = charger.prefs();
@@ -1298,6 +1491,7 @@ function demarrer() {
   zone.addEventListener('click', surClic);
   zone.addEventListener('change', surChangement);
   zone.addEventListener('submit', surEnvoi);
+  zone.addEventListener('input', (ev) => { if (ev.target.dataset.act === 'pharma-recherche') filtrerProduits(ev.target.value); });
   document.getElementById('bouton-gestion').addEventListener('click', () => { gestion = !gestion; confirmer = ''; rendre({ garder: true }); });
   document.getElementById('bouton-menu').addEventListener('click', () => basculerMenu(!menuOuvert));
   document.getElementById('voile').addEventListener('click', () => basculerMenu(false));
@@ -1352,7 +1546,12 @@ function lancerSynchro() {
       s.centres[id] = normaliserCentre({ id, nom: 'CS Avignon' });
       mettreEnFile({ action: 'enregistrerCentre', centre: s.centres[id] });
     }
-    const change = compteChange || canonique(s) !== canonique(structure) || canonique(e2) !== canonique(etat);
+    let changePharma = false;
+    if (donnees.pharmacie) {
+      changePharma = canonique(donnees.pharmacie) !== canonique(pharmacie);
+      pharmacie = { lieux: Array.isArray(donnees.pharmacie.lieux) ? donnees.pharmacie.lieux : [] }; sauver.pharmacie(pharmacie);
+    }
+    const change = compteChange || changePharma || canonique(s) !== canonique(structure) || canonique(e2) !== canonique(etat);
     structure = s; etat = e2;
     sauver.structure(structure); sauver.etat(etat);
     if (!structure.centres[prefs.centre]) { prefs.centre = Object.keys(structure.centres)[0] || ''; sauver.prefs(prefs); }
@@ -1603,7 +1802,7 @@ function route() {
   const h = decodeURIComponent(location.hash.slice(1));
   if (h.startsWith('inv=')) return { ecran: 'inv', id: h.slice(4) };
   if (h.startsWith('mdp=')) return { ecran: 'mdp', lien: h.slice(4) };
-  if (['per', 'hist', 'reglages', 'types', 'mobiles', 'comptes', 'connexion', 'demande', 'oubli'].includes(h)) return { ecran: h };
+  if (['per', 'pharma', 'hist', 'reglages', 'types', 'mobiles', 'comptes', 'connexion', 'demande', 'oubli'].includes(h)) return { ecran: h };
   return { ecran: 'accueil' };
 }
 
@@ -1619,6 +1818,7 @@ function rendre({ garder = false } = {}) {
   else if (r.ecran === 'comptes') html = ecranComptes();
   else if (r.ecran === 'inv') html = ecranInventaire(r.id);
   else if (r.ecran === 'per') html = ecranPeremptions();
+  else if (r.ecran === 'pharma') html = ecranPharmacie();
   else if (r.ecran === 'hist') html = ecranHistorique();
   else if (r.ecran === 'reglages') html = ecranReglages();
   else if (r.ecran === 'types') html = ecranTypes();
@@ -1719,6 +1919,7 @@ function contenuMenu() {
     ${choisi ? `<section class="menu-section liens-menu">
       ${lien('#', 'accueil', 'Accueil')}
       ${voitPer() ? lien('#per', 'per', 'Péremptions') : ''}
+      ${lien('#pharma', 'pharma', 'Dotation pharmacie')}
       ${mobilesHauts(prefs.centre).length ? lien('#mobiles', 'mobiles', 'Contenants mobiles') : ''}
       ${lien('#types', 'types', 'Inventaires types')}
       ${lien('#hist', 'hist', 'Historique')}
@@ -1788,6 +1989,7 @@ function ecranAccueil() {
     ${gestion ? `<form class="panneau ajout" data-form="ajout-lieu"><label>Nouveau lieu (pharmacie, réserve) <input name="nom" placeholder="ex. Pharmacie CS Avignon" required></label><button class="bouton">Ajouter</button></form>` : ''}
     <nav class="liens">
       ${voitPer() ? '<a class="bouton" href="#per">Toutes les péremptions</a>' : ''}
+      <a class="bouton" href="#pharma">Dotation pharmacie</a>
       ${session && session.moi.admin ? '<a class="bouton" href="#comptes">Comptes</a>' : ''}
       ${nbMobiles ? `<a class="bouton" href="#mobiles">Contenants mobiles (${nbMobiles})</a>` : ''}
       <a class="bouton" href="#types">Inventaires types</a>
@@ -1871,7 +2073,7 @@ function ligneEdition(a, i, n) {
     return `<li class="edition sep-edition"><input data-act="art-nom" data-art="${a.id}" value="${e(a.nom)}" aria-label="Intertitre" placeholder="Intertitre"><span class="outils">${fleches}</span></li>`;
   }
   return `<li class="edition">
-    <input class="ed-nom" data-act="art-nom" data-art="${a.id}" value="${e(a.nom)}" aria-label="Article" placeholder="Article">
+    <input class="ed-nom" data-act="art-nom" data-art="${a.id}" value="${e(a.nom)}" aria-label="Article" placeholder="Article" list="catalogue-pharma">
     <input class="ed-qte" data-act="art-qte" data-art="${a.id}" value="${e(a.quantite)}" aria-label="Quantité" placeholder="Qté">
     <span class="options">
       <label><input type="checkbox" data-act="art-per" data-art="${a.id}" ${a.peremption ? 'checked' : ''}> Péremption</label>
@@ -2108,6 +2310,7 @@ function ecranInventaire(id) {
     liste = `<section class="panneau">
       <h2>Liste du contenant</h2>
       <ul class="liste">${c.articles.map((a, i) => ligneEdition(a, i, c.articles.length)).join('')}</ul>
+      <datalist id="catalogue-pharma">${catalogue(lignesPharmacie()).map((n) => `<option value="${e(n)}">`).join('')}</datalist>
       <div class="actions"><button type="button" class="bouton" data-act="art-ajout">+ Article</button><button type="button" class="bouton" data-act="art-sep">+ Intertitre</button></div>
     </section>`;
   } else if (estType && articles.length) {
@@ -2285,6 +2488,132 @@ function ecranPeremptions() {
         <form class="remplacer" data-form="majper" data-c="${x.c.id}" data-a="${x.a.id}"><input name="date" inputmode="numeric" placeholder="MM/AA" aria-label="Date pour ${e(x.a.nom)}"><button class="bouton petit">Enregistrer</button></form></li>`).join('')}</ul></details>` : ''}`;
 }
 
+// ---------- Dotation pharmacie (import PharmSap) ----------
+
+/** Lieux PharmSap importés pour la caserne choisie (ex. « AVIGNON VLM N° 1 »). */
+const lieuxPharmacie = () => pharmacie.lieux.filter((x) => !x.centre || x.centre === prefs.centre)
+  .sort((a, b) => a.lieu.localeCompare(b.lieu, 'fr'));
+const lignesPharmacie = () => lieuxPharmacie().flatMap((x) => x.lignes || []);
+const quantite = (n) => (n == null ? '' : String(n).replace('.', ','));
+
+const FILTRES_PHARMA = [['tout', 'Tout'], ['perime', 'Lots périmés'], ['proche', 'Bientôt périmés'], ['manque', 'Sous le stock mini']];
+
+function ligneProduit(p, per, seuil) {
+  const badgesP = [
+    per && p.perimes ? `<span class="badge rouge">${p.perimes} périmé${p.perimes > 1 ? 's' : ''}</span>` : '',
+    per && p.proches ? `<span class="badge orange">${p.proches} à moins de ${seuil} j</span>` : '',
+    p.manque ? `<span class="badge orange">manque ${p.manque}</span>` : '',
+  ].join('');
+  const sous = [p.dci, p.liste, p.sousFamille].filter(Boolean).map(e).join(' · ');
+  const stock = per ? `${p.valable}${p.stockMini ? ` / mini ${p.stockMini}` : ''}` : `${p.total}${p.stockMini ? ` / mini ${p.stockMini}` : ''}`;
+  const lots = p.lots.filter((x) => x.quantite > 0 || x.lot);
+  return `<details class="panneau produit" data-texte="${e(`${p.nom} ${p.dci} ${p.code}`.toLowerCase())}">
+    <summary><span class="produit-nom"><strong>${e(p.nom)}</strong>${sous ? `<small>${sous}</small>` : ''}</span>
+      <span class="produit-stock" title="${per ? 'Quantité encore valable' : 'Quantité'}${p.stockMini ? ' / stock mini PharmSap' : ''}">${stock}</span>
+      <span class="badges">${badgesP}</span></summary>
+    ${per ? `<table class="lots"><thead><tr><th>Lot</th><th>Péremption</th><th>Qté</th></tr></thead><tbody>
+      ${lots.map((x) => `<tr class="${x.etat.niveau}"><td>${e(x.lot) || '—'}</td><td>${e(afficherDate(x.peremption)) || '—'}${x.etat.texte && x.etat.niveau !== 'ok' ? ` <span class="per-date">${e(x.etat.texte)}</span>` : ''}</td><td>${quantite(x.quantite)}</td></tr>`).join('')}
+    </tbody></table>` : '<p class="aide">Lots et dates réservés aux comptes qui ont accès aux péremptions.</p>'}
+    <p class="aide">${[p.code ? `Code PharmSap ${e(p.code)}` : '', p.stockMaxi ? `stock maxi ${p.stockMaxi}` : ''].filter(Boolean).join(' · ')}</p>
+  </details>`;
+}
+
+function blocImportPharmacie() {
+  const a = pharma.apercu;
+  const centre = centreCourant();
+  return `<details class="panneau" ${a ? 'open' : ''}><summary><strong>Importer un export PharmSap</strong></summary>
+    <p class="aide">Dans PharmSap, ouvrir <em>Traçabilité / Inventaire</em>, filtrer sur le lieu (ex. AVIGNON VLM N° 1),
+      tout sélectionner dans le tableau et coller ici. Un tableau copié depuis Excel, ou un fichier CSV / TSV, convient aussi.
+      L'import remplace tout le contenu des lieux PharmSap présents dans l'export, pour ${e(centre.nom)}.</p>
+    <form data-form="pharma-lire">
+      <label>Export collé <textarea name="texte" rows="5" placeholder="Coller ici le tableau PharmSap"></textarea></label>
+      <label>ou fichier <input type="file" data-act="pharma-fichier" accept=".csv,.tsv,.txt,text/plain,text/csv"></label>
+      <button class="bouton">Lire l'export</button>
+    </form>
+    ${a ? `<div class="apercu">
+      ${a.lignes.length ? `<p><strong>${pluriel(a.lignes.length, 'lot')}</strong>, ${pluriel(produitsDe(a.lignes).length, 'produit')},
+        lieu${lieuxDe(a.lignes).length > 1 ? 'x' : ''} ${lieuxDe(a.lignes).map(e).join(', ')}${a.sansDate ? ` · ${a.sansDate} sans date lisible` : ''}${a.ignorees ? ` · ${a.ignorees} ligne(s) ignorée(s)` : ''}.</p>
+      <div class="actions"><button type="button" class="bouton principal" data-act="pharma-importer" ${pharma.envoi ? 'disabled' : ''}>${pharma.envoi ? 'Import en cours…' : 'Importer'}</button>
+        <button type="button" class="bouton" data-act="pharma-annuler">Annuler</button></div>`
+    : '<p class="avis erreur">Aucune ligne reconnue dans cet export.</p>'}
+    </div>` : ''}
+  </details>`;
+}
+
+function ecranPharmacie() {
+  const fil = '<nav class="fil"><a href="#">Accueil</a></nav>';
+  const lieux = lieuxPharmacie();
+  const per = voitPer();
+  const seuil = ctx().seuil;
+  const admin = peutModifier();
+  if (!lieux.length) {
+    return `${blocAvis()}${fil}<div class="titre-ecran"><h1>Dotation pharmacie</h1></div>
+      <p class="avis">Aucune dotation importée pour ${e(centreCourant().nom)}.${admin ? '' : ' Un administrateur l\'importe depuis PharmSap.'}</p>
+      ${admin ? blocImportPharmacie() : ''}`;
+  }
+  if (!lieux.some((x) => x.lieu === pharma.lieu)) pharma.lieu = lieux[0].lieu;
+  const lieu = lieux.find((x) => x.lieu === pharma.lieu);
+  const produits = produitsDe(lieu.lignes || [], { seuil });
+  const garder = {
+    tout: () => true, perime: (p) => p.perimes > 0, proche: (p) => p.proches > 0, manque: (p) => p.manque > 0,
+  }[per || pharma.filtre === 'manque' ? pharma.filtre : 'tout'] || (() => true);
+  const visibles = produits.filter(garder);
+  const nbPerimes = produits.filter((p) => p.perimes).length;
+  const nbProches = produits.filter((p) => p.proches).length;
+  const nbManque = produits.filter((p) => p.manque).length;
+  return `${blocAvis()}${fil}
+    <div class="titre-ecran"><h1>Dotation pharmacie</h1><button type="button" class="bouton petit" data-act="imprimer">Imprimer</button></div>
+    ${lieux.length > 1 ? `<div class="filtres" role="group" aria-label="Lieu PharmSap">${lieux.map((x) => `<button type="button" class="filtre" data-act="pharma-lieu" data-valeur="${e(x.lieu)}" aria-pressed="${x.lieu === lieu.lieu}">${e(x.lieu)}</button>`).join('')}</div>` : ''}
+    <p class="aide"><strong>${e(lieu.lieu)}</strong> · ${pluriel(produits.length, 'produit')}${per ? ` · ${pluriel(nbPerimes, 'produit')} avec des lots périmés · ${nbProches} à moins de ${seuil} jours` : ''} · ${nbManque} sous le stock mini<br>
+      Export PharmSap${lieu.importeLe ? ` importé le ${e(dateHeure(lieu.importeLe))}` : ''}${lieu.importePar ? ` par ${e(lieu.importePar)}` : ''}.</p>
+    <div class="filtres" role="group" aria-label="Filtrer">${FILTRES_PHARMA.filter(([v]) => per || v === 'tout' || v === 'manque')
+    .map(([v, t]) => `<button type="button" class="filtre" data-act="pharma-filtre" data-valeur="${v}" aria-pressed="${pharma.filtre === v}">${t}</button>`).join('')}</div>
+    <label class="recherche"><span class="sr">Rechercher</span><input type="search" data-act="pharma-recherche" placeholder="Rechercher un produit, une DCI…" autocomplete="off"></label>
+    <div class="produits">${visibles.map((p) => ligneProduit(p, per, seuil)).join('') || '<p class="avis ok">Aucun produit dans ce filtre.</p>'}</div>
+    ${admin ? blocImportPharmacie() : ''}`;
+}
+
+function lirePharmaSap(texte) {
+  const r = analyserExport(texte);
+  pharma.apercu = r;
+  rendre({ garder: true });
+}
+
+/** Import : envoyé tout de suite au serveur (gros volume, administrateur en ligne), ou gardé sur l'appareil en mode local. */
+function importerPharmacie() {
+  const a = pharma.apercu;
+  if (!a || !a.lignes.length || !peutModifier() || pharma.envoi) return;
+  const centre = prefs.centre;
+  const remplaces = new Set(lieuxDe(a.lignes));
+  const quand = new Date().toISOString();
+  const nouveaux = lieuxDe(a.lignes).map((lieu) => ({ centre, lieu, importeLe: quand, importePar: nomAgent(), lignes: a.lignes.filter((l) => l.lieu === lieu) }));
+  const finir = () => {
+    pharmacie = { lieux: pharmacie.lieux.filter((x) => !(x.centre === centre && remplaces.has(x.lieu))).concat(nouveaux) };
+    sauver.pharmacie(pharmacie);
+    pharma.apercu = null; pharma.lieu = nouveaux[0].lieu;
+    avis = { texte: `Dotation importée : ${pluriel(a.lignes.length, 'lot')} (${[...remplaces].join(', ')}).`, type: 'ok' };
+  };
+  if (!avecServeur()) { finir(); rendre(); return; }
+  if (!navigator.onLine) { avis = { texte: 'Import impossible hors ligne : réessayez une fois connecté.', type: 'erreur' }; rendre({ garder: true }); return; }
+  pharma.envoi = true; rendre({ garder: true });
+  appelerConnecte({ action: 'importerPharmacie', centre, lignes: a.lignes }).then((r) => {
+    if (!r || !r.ok) throw new Error((r && r.erreur) || 'Import refusé');
+    finir(); lancerSynchro();
+  }).catch((err) => {
+    if (err instanceof SessionRefusee) { finirSession('Votre session a expiré. Reconnectez-vous.'); return; }
+    avis = { texte: `Import impossible : ${err.message || err}`, type: 'erreur' };
+  }).finally(() => { pharma.envoi = false; if (route().ecran === 'pharma') rendre(); });
+}
+
+/** Recherche sans redessiner (le clavier reste ouvert) : on masque les produits qui ne correspondent pas. */
+function filtrerProduits(texte) {
+  const mots = texte.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/\s+/).filter(Boolean);
+  zone.querySelectorAll('.produit').forEach((d) => {
+    const t = d.dataset.texte.normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    d.hidden = !mots.every((m) => t.includes(m));
+  });
+}
+
 // ---------- Historique ----------
 
 function ecranHistorique() {
@@ -2346,6 +2675,10 @@ function surClic(ev) {
   if (act === 'imprimer') return window.print();
   if (act === 'exporter') return telecharger();
   if (act === 'per-filtre') { filtrePer = cible.dataset.valeur; rendre({ garder: true }); return; }
+  if (act === 'pharma-filtre') { pharma.filtre = cible.dataset.valeur; rendre({ garder: true }); return; }
+  if (act === 'pharma-lieu') { pharma.lieu = cible.dataset.valeur; rendre({ garder: true }); return; }
+  if (act === 'pharma-importer') { importerPharmacie(); return; }
+  if (act === 'pharma-annuler') { pharma.apercu = null; rendre({ garder: true }); return; }
   if (act === 'synchro') { lancerSynchro(); return; }
   if (act === 'choisir-caserne') { choisirCaserne(cible.dataset.centre); return; }
   if (act === 'ouvrir-menu') { basculerMenu(true); return; }
@@ -2430,6 +2763,7 @@ function surChangement(ev) {
   if (act === 'centre') { choisirCaserne(t.value); return; }
   if ((act === 'importer' || act.startsWith('centre-') || act.startsWith('c-') || act.startsWith('art-')) && !peutModifier()) return;
   if (act === 'importer') return lireSauvegarde(t.files[0]);
+  if (act === 'pharma-fichier') { if (peutModifier() && t.files[0]) lireFichierPharma(t.files[0]); return; }
   if (act === 'compte-fonction') { actionCompte('modifierCompte', t.dataset.email, { fonction: t.value }); return; }
   if (act === 'compte-per') { actionCompte('modifierCompte', t.dataset.email, { peremptions: t.checked }); return; }
   if (act === 'compte-admin') { actionCompte('modifierCompte', t.dataset.email, { admin: t.checked }); return; }
@@ -2566,6 +2900,7 @@ function surEnvoi(ev) {
       avis = { texte: `Centre « ${nom} » ajouté.`, type: 'ok' }; rendre(); break;
     }
     case 'majper': majPeremption(f.dataset.c, f.dataset.a, String(donnees.date || '')); break;
+    case 'pharma-lire': if (peutModifier()) lirePharmaSap(String(donnees.texte || '')); break;
     default:
   }
 }
@@ -2577,6 +2912,15 @@ function telecharger() {
   a.download = `checklist-sds84-${jour()}.json`;
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+/** Export PharmSap en fichier : UTF-8, ou Windows-1252 (Excel) si le texte contient des caractères illisibles. */
+function lireFichierPharma(fichier) {
+  fichier.arrayBuffer().then((b) => {
+    let texte = new TextDecoder('utf-8').decode(b);
+    if (texte.includes('\uFFFD')) texte = new TextDecoder('windows-1252').decode(b);
+    lirePharmaSap(texte);
+  }).catch((err) => { avis = { texte: `Fichier illisible : ${err.message}`, type: 'erreur' }; rendre(); });
 }
 
 function lireSauvegarde(fichier) {

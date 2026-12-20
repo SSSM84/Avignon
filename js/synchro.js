@@ -101,7 +101,7 @@ export function synchroniser() {
     if (!l || !l.ok) throw new Error((l && l.erreur) || 'Lecture refusée');
     sauver.derniereSynchro(new Date().toISOString());
     if (l.jeton && charger.session()) sauver.session({ jeton: l.jeton, moi: l.moi }); // session prolongée, droits à jour
-    return { donnees: { structure: l.structure, etat: l.etat }, refuses, traductions, moi: l.moi, demandes: l.demandes || 0 };
+    return { donnees: { structure: l.structure, etat: l.etat, pharmacie: l.pharmacie || null }, refuses, traductions, moi: l.moi, demandes: l.demandes || 0 };
   })().finally(() => { enCours = null; });
   return enCours;
 }

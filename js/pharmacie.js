@@ -1,0 +1,168 @@
+// Dotation pharmacie : base des produits et des lots, importée de PharmSap (logiciel pharmacie du SDIS,
+// écran « Traçabilité / Inventaire »). Fonctions pures, sans DOM : lecture de l'export, regroupement par produit.
+//
+// Deux formes d'export sont reconnues :
+//   1. un tableau à tabulations (ou points-virgules) avec sa ligne d'en-tête : copie depuis Excel, ou fichier CSV/TSV ;
+//   2. la copie directe de la page web PharmSap : une cellule par ligne, des lignes de tabulations entre elles,
+//      les cellules vides ne laissant aucune trace fiable. On reconnaît alors chaque champ à sa forme
+//      (date JJ/MM/AAAA, prix à 4 décimales, « LISTE I », nomenclature « 56.01 FT »…).
+//
+// Une ligne = un lot d'un produit dans un lieu PharmSap (ex. « AVIGNON VLM N° 1 »).
+
+import { etatPeremption, jour } from './dates.js';
+
+const DATE_FR = /^(\d{2})\/(\d{2})\/(\d{4})$/;
+const DECIMAL4 = /^-?\d+,\d{3,4}$/;
+const ENTIER = /^-?\d+$/;
+const TABLEAU = /^(LISTE\b|PAS DE LISTE|HORS LISTE|STUP)/i;
+const NOMENCLATURE = /^\d{2}\.\d{2}\b/;
+const LETTRE = /[A-Za-zÀ-ÿ]/;
+
+/** « 31/12/2026 » → « 2026-12-31 » ('' si illisible ou impossible, ex. 31/02). */
+export function dateIso(texte) {
+  const m = DATE_FR.exec(String(texte || '').trim());
+  if (!m) return '';
+  const [, j, mo, a] = m.map(Number);
+  if (mo < 1 || mo > 12 || j < 1 || j > new Date(a, mo, 0).getDate()) return '';
+  return `${m[3]}-${m[2]}-${m[1]}`;
+}
+
+/** « 1,2859 » → 1.2859 ; vide ou illisible → null. */
+export function nombre(texte) {
+  const t = String(texte ?? '').trim().replace(/\s/g, '').replace(',', '.');
+  if (!t || !/^-?\d+(\.\d+)?$/.test(t)) return null;
+  return Number(t);
+}
+
+const sansAccents = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+// En-têtes PharmSap (sans accents ni ponctuation) → champ de la base.
+const COLONNES = {
+  lieux: 'lieu', produit: 'produit', date: 'peremption', 'n lot serie': 'lot', qte: 'quantite', 'n lot gaz': 'lotGaz',
+  pmp: 'pmp', 'prix d achat': 'prix', 'stock mini': 'stockMini', 'stock maxi': 'stockMaxi', etat: 'etat',
+  famille: 'famille', 'sous famille': 'sousFamille', 'lib dci': 'dci', 'lib tableau': 'liste', 'code produit psion': 'code',
+};
+
+/** Ligne propre et typée (tout champ inconnu est perdu). */
+export function normaliserLigne(l) {
+  const texte = (v, max = 120) => String(v ?? '').trim().replace(/\s+/g, ' ').slice(0, max);
+  const n = (v) => (typeof v === 'number' ? v : nombre(v));
+  const per = /^\d{4}-\d{2}-\d{2}$/.test(String(l.peremption || '')) ? String(l.peremption) : dateIso(l.peremption);
+  return {
+    lieu: texte(l.lieu, 80), produit: texte(l.produit, 160), code: texte(l.code, 40),
+    dci: texte(l.dci), liste: texte(l.liste, 40), famille: texte(l.famille, 60), sousFamille: texte(l.sousFamille),
+    peremption: per, lot: texte(l.lot, 40), quantite: n(l.quantite) ?? 0,
+    stockMini: n(l.stockMini), stockMaxi: n(l.stockMaxi), pmp: n(l.pmp), prix: n(l.prix),
+  };
+}
+
+/** Forme 1 : tableau avec en-tête. Renvoie null si le texte n'en est pas un. */
+function lireTableau(lignes) {
+  for (let i = 0; i < Math.min(lignes.length, 30); i++) {
+    const sep = lignes[i].includes('\t') ? '\t' : ';';
+    const tete = lignes[i].split(sep).map(sansAccents);
+    if (!tete.includes('produit') || tete.length < 5) continue;
+    const champs = tete.map((t) => COLONNES[t] || (t === 'lieu' ? 'lieuCode' : ''));
+    if (!champs.includes('peremption') && !champs.includes('quantite')) continue;
+    return lignes.slice(i + 1).map((l) => l.split(sep)).filter((cells) => cells.length >= 5).map((cells) => {
+      const o = {};
+      champs.forEach((c, k) => { if (c && o[c] === undefined) o[c] = (cells[k] || '').trim(); });
+      return o;
+    }).filter((o) => o.produit);
+  }
+  return null;
+}
+
+/** Début d'enregistrement de la copie web : lieu, produit, puis date de péremption. */
+const debut = (t, j) => LETTRE.test(t[j] || '') && t[j] !== '#####' && LETTRE.test(t[j + 1] || '') && DATE_FR.test(t[j + 2] || '');
+
+/** Forme 2 : copie de la page web, une cellule par ligne. */
+function lireCopieWeb(lignes) {
+  const t = lignes.map((l) => l.trim()).filter((l) => l && l !== 'none');
+  const debuts = [];
+  for (let j = 0; j < t.length - 2; j++) if (debut(t, j)) { debuts.push(j); j += 2; }
+  return debuts.map((d, k) => {
+    const r = t.slice(d, k + 1 < debuts.length ? debuts[k + 1] : t.length);
+    const o = { lieu: r[0], produit: r[1], peremption: r[2] };
+    const iPmp = r.findIndex((x, i) => i > 2 && DECIMAL4.test(x));
+    const avant = iPmp > 0 ? r.slice(3, iPmp) : r.slice(3, 5);
+    // Entre la date et le PMP : [lot] quantité [lot gaz]. Un lot peut n'être fait que de chiffres (ex. 816).
+    if (avant.length >= 2) { o.lot = avant[0]; o.quantite = avant[1]; } else { o.quantite = avant[0]; }
+    if (iPmp > 0) {
+      o.pmp = r[iPmp];
+      let i = iPmp + 1;
+      if (DECIMAL4.test(r[i] || '')) o.prix = r[i++];
+      if (ENTIER.test(r[i] || '')) o.stockMini = r[i++];
+      if (ENTIER.test(r[i] || '')) o.stockMaxi = r[i++];
+    }
+    const iTab = r.findIndex((x, i) => i > 2 && TABLEAU.test(x));
+    const iNom = r.findIndex((x, i) => i > 2 && NOMENCLATURE.test(x));
+    if (iTab > 0) {
+      o.liste = r[iTab];
+      if (r[iTab + 1] && !LETTRE.test(r[iTab + 1])) o.code = r[iTab + 1];
+    }
+    if (iNom > 0) {
+      if (LETTRE.test(r[iNom - 2] || '') && r[iNom - 2] !== '#####') o.famille = r[iNom - 2];
+      if (LETTRE.test(r[iNom - 1] || '')) o.sousFamille = r[iNom - 1];
+      // La DCI est la dernière cellule à lettres avant le tableau (après nomenclature et imputation).
+      if (iTab > iNom + 2 && LETTRE.test(r[iTab - 1])) o.dci = r[iTab - 1];
+    }
+    return o;
+  });
+}
+
+/**
+ * Lit un export PharmSap collé ou chargé. Renvoie { lignes, ignorees } ; `ignorees` compte les lignes
+ * sans produit ou sans date lisible.
+ */
+export function analyserExport(texte) {
+  const lignes = String(texte || '').replace(/\r\n?/g, '\n').split('\n');
+  const brutes = lireTableau(lignes) || lireCopieWeb(lignes);
+  const propres = brutes.map(normaliserLigne);
+  const bonnes = propres.filter((l) => l.produit && l.lieu);
+  return { lignes: bonnes, ignorees: propres.length - bonnes.length, sansDate: bonnes.filter((l) => !l.peremption).length };
+}
+
+/** Clé d'un produit : son code PharmSap (Psion), sinon son nom. */
+export const cleProduit = (l) => (l.code ? `c:${l.code}` : `n:${sansAccents(l.produit)}`);
+
+/**
+ * Regroupe les lots par produit. Pour chaque produit : total, quantité encore valable, état de chaque lot,
+ * prochain lot à périmer, écart au stock mini de PharmSap (sur la seule quantité valable).
+ */
+export function produitsDe(lignes, { seuil = 30, aujourdhui = jour() } = {}) {
+  const produits = new Map();
+  lignes.forEach((l) => {
+    const cle = cleProduit(l);
+    if (!produits.has(cle)) {
+      produits.set(cle, { cle, nom: l.produit, code: l.code, dci: l.dci, liste: l.liste, famille: l.famille, sousFamille: l.sousFamille,
+        stockMini: l.stockMini, stockMaxi: l.stockMaxi, lots: [], total: 0, valable: 0, perimes: 0, proches: 0 });
+    }
+    const p = produits.get(cle);
+    const etat = etatPeremption(l.peremption, seuil, aujourdhui);
+    p.lots.push({ lot: l.lot, peremption: l.peremption, quantite: l.quantite, pmp: l.pmp, prix: l.prix, etat });
+    if (l.quantite > 0) {
+      p.total += l.quantite;
+      if (etat.niveau === 'perime') p.perimes += l.quantite; else p.valable += l.quantite;
+      if (etat.niveau === 'proche') p.proches += l.quantite;
+    }
+    ['dci', 'liste', 'famille', 'sousFamille'].forEach((k) => { if (!p[k] && l[k]) p[k] = l[k]; });
+    if (p.stockMini == null && l.stockMini != null) p.stockMini = l.stockMini;
+    if (p.stockMaxi == null && l.stockMaxi != null) p.stockMaxi = l.stockMaxi;
+  });
+  return [...produits.values()].map((p) => {
+    p.lots.sort((a, b) => (a.peremption || '9999').localeCompare(b.peremption || '9999'));
+    p.prochain = p.lots.find((x) => x.quantite > 0 && x.etat.niveau !== 'perime') || null;
+    p.manque = p.stockMini ? Math.max(0, p.stockMini - p.valable) : 0;
+    return p;
+  }).sort((a, b) => a.nom.localeCompare(b.nom, 'fr'));
+}
+
+/** Lieux PharmSap présents dans les lignes, triés. */
+export const lieuxDe = (lignes) => [...new Set(lignes.map((l) => l.lieu))].sort((a, b) => a.localeCompare(b, 'fr'));
+
+/** Copie sans lots ni dates : ce que voit un compte qui n'a pas accès aux péremptions. */
+export const sansPeremptions = (lignes) => lignes.map((l) => ({ ...l, peremption: '', lot: '' }));
+
+/** Noms de produits distincts (catalogue proposé quand on nomme un article). */
+export const catalogue = (lignes) => [...new Set(lignes.map((l) => l.produit))].sort((a, b) => a.localeCompare(b, 'fr'));

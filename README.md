@@ -37,6 +37,8 @@ Au premier lancement, des **données de démonstration fictives** sont chargées
 
 **Pharmacie et réserves** : une racine de l'arbre marquée « lieu » (Nature : Pharmacie, réserve, local) apparaît à part sur l'accueil. L'écran Péremptions se filtre par vecteurs, pharmacie et réserves, ou contenants mobiles ; l'écran « Contenants mobiles » liste les sacs et ampouliers où qu'ils soient.
 
+**Dotation pharmacie** (`js/pharmacie.js`, écran `#pharma`) : base des produits et des lots importée de PharmSap (*Traçabilité / Inventaire*). Un administrateur colle l'export (copie de la page web, tableau Excel ou fichier CSV/TSV) ; l'appli reconnaît les colonnes, regroupe les lots par produit (DCI, liste, stock mini/maxi, code PharmSap) et montre les lots périmés, bientôt périmés et les produits sous le stock mini. L'import remplace les lieux PharmSap présents dans l'export (onglet « Pharmacie » du classeur, `Pharmacie.gs` du backend). Les comptes sans accès aux péremptions voient les produits et quantités, sans lot ni date. Les noms de produits sont proposés quand on nomme un article en mode Modifier. Aucune donnée réelle n'est dans ce dépôt (public).
+
 **Accès aux péremptions** (différence avec MySMUR) : seuls les infirmiers, médecins et pharmaciens voient et saisissent les dates (qualité choisie à l'identification). Les autres font l'inventaire sans dates ni alertes. C'est un choix d'affichage, pas un contrôle d'accès : la qualité est déclarée sur l'appareil et le serveur envoie les dates à tous.
 
 **Pas dans cette appli** : le suivi des numéros biomédicaux.

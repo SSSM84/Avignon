@@ -255,3 +255,22 @@ ul.comptes > li:first-child { border-top: 0; }
 ul.comptes .actions { margin-top: 4px; }
 .reglages-compte { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .reglages-compte .case { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-weight: 400; }
+
+/* Dotation pharmacie (import PharmSap) */
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.recherche input { width: 100%; font: inherit; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--bord); background: var(--surface); color: var(--texte); margin: 0 0 6px; }
+.produit { margin: 8px 0; padding: 10px 12px; }
+.produit summary { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; cursor: pointer; list-style: none; }
+.produit summary::-webkit-details-marker { display: none; }
+.produit-nom { flex: 1 1 220px; min-width: 0; }
+.produit-nom small { display: block; color: var(--doux); font-size: .8rem; }
+.produit-stock { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.lots { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: .9rem; font-variant-numeric: tabular-nums; }
+.lots th, .lots td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--bord); }
+.lots td:last-child, .lots th:last-child { text-align: right; }
+.lots tr.perime td { color: var(--rouge); }
+.lots tr.perime td:first-child { box-shadow: inset 3px 0 var(--rouge); }
+.lots tr.proche td:first-child { box-shadow: inset 3px 0 var(--orange); }
+.lots .per-date { font-size: .8rem; }
+.apercu { margin-top: 10px; }
+@media print { .produit { break-inside: avoid; } .produit .lots { display: table; } }
