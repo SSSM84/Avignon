@@ -20,7 +20,7 @@ import {
   exemplairesReels, racineExemplaire, LIBELLES, numeroterExemplaires, estExemplaireNumerote,
 } from './types.js';
 
-export const VERSION = '0.12.1';
+export const VERSION = '0.12.2';
 const QUALITES = ['Infirmier', 'Médecin', 'Sapeur-pompier', 'Pharmacien', 'Autre'];
 
 let structure; let etat; let brouillons; let agent; let prefs; let arbre;
