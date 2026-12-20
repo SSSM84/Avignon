@@ -13,7 +13,7 @@ import { Photos, photosDe, estLocale } from './photos.js';
 import { recadrerPhoto } from './recadrage.js';
 import { choisirDansBibliotheque } from './bibliotheque.js';
 import { donneesDemo } from './demo.js';
-import { analyserExport, produitsDe, lieuxDe, catalogue, articlesDepuisDotation } from './pharmacie.js';
+import { analyserExport, produitsDe, lieuxDe, catalogue, articlesDepuisDotation, completerLignes } from './pharmacie.js';
 import {
   canonique, copierDepuisModele, repercuter, repercuterEnChaine, personnalisations, enRetard,
   exemplairesReels, racineExemplaire, LIBELLES,
@@ -1181,7 +1181,8 @@ function blocImportPharmacie() {
   return `<details class="panneau" ${a || !lieuxPharmacie().length ? 'open' : ''}><summary><strong>Importer un export PharmSap</strong></summary>
     <p class="aide">Dans PharmSap, ouvrir <em>Traçabilité / Inventaire</em>, filtrer sur le lieu (ex. AVIGNON VLM N° 1),
       tout sélectionner dans le tableau et coller ici. Un tableau copié depuis Excel, ou un fichier CSV / TSV, convient aussi.
-      L'import remplace tout le contenu des lieux PharmSap présents dans l'export, pour ${e(centre.nom)}.</p>
+      L'export peut être collé en plusieurs fois : « Compléter » remplace seulement les produits de l'extrait et garde les autres ;
+      « Tout remplacer » efface d'abord tout le lieu PharmSap (${e(centre.nom)}).</p>
     <form data-form="pharma-lire">
       <label>Export collé <textarea name="texte" rows="5" placeholder="Coller ici le tableau PharmSap"></textarea></label>
       <label>ou fichier <input type="file" data-act="pharma-fichier" accept=".csv,.tsv,.txt,text/plain,text/csv"></label>
@@ -1190,7 +1191,8 @@ function blocImportPharmacie() {
     ${a ? `<div class="apercu">
       ${a.lignes.length ? `<p><strong>${pluriel(a.lignes.length, 'lot')}</strong>, ${pluriel(produitsDe(a.lignes).length, 'produit')},
         lieu${lieuxDe(a.lignes).length > 1 ? 'x' : ''} ${lieuxDe(a.lignes).map(e).join(', ')}${a.sansDate ? ` · ${a.sansDate} sans date lisible` : ''}${a.ignorees ? ` · ${a.ignorees} ligne(s) ignorée(s)` : ''}.</p>
-      <div class="actions"><button type="button" class="bouton principal" data-act="pharma-importer" ${pharma.envoi ? 'disabled' : ''}>${pharma.envoi ? 'Import en cours…' : 'Importer'}</button>
+      <div class="actions"><button type="button" class="bouton principal" data-act="pharma-importer" data-mode="completer" ${pharma.envoi ? 'disabled' : ''}>${pharma.envoi ? 'Import en cours…' : 'Compléter la base'}</button>
+        <button type="button" class="bouton danger" data-act="pharma-importer" data-mode="remplacer" ${pharma.envoi ? 'disabled' : ''}>Tout remplacer</button>
         <button type="button" class="bouton" data-act="pharma-annuler">Annuler</button></div>`
     : '<p class="avis erreur">Aucune ligne reconnue dans cet export.</p>'}
     </div>` : ''}
@@ -1286,23 +1288,27 @@ function lirePharmaSap(texte) {
 }
 
 /** Import : envoyé tout de suite au serveur (gros volume, administrateur en ligne), ou gardé sur l'appareil en mode local. */
-function importerPharmacie() {
+function importerPharmacie(mode) {
+  const completer = mode !== 'remplacer';
   const a = pharma.apercu;
   if (!a || !a.lignes.length || !peutModifier() || pharma.envoi) return;
   const centre = prefs.centre;
   const remplaces = new Set(lieuxDe(a.lignes));
   const quand = new Date().toISOString();
-  const nouveaux = lieuxDe(a.lignes).map((lieu) => ({ centre, lieu, importeLe: quand, importePar: nomAgent(), lignes: a.lignes.filter((l) => l.lieu === lieu) }));
+  const anciennes = (lieu) => (completer ? (pharmacie.lieux.find((x) => x.centre === centre && x.lieu === lieu) || {}).lignes || [] : []);
+  const nouveaux = lieuxDe(a.lignes).map((lieu) => ({ centre, lieu, importeLe: quand, importePar: nomAgent(),
+    lignes: completerLignes(anciennes(lieu), a.lignes.filter((l) => l.lieu === lieu)) }));
   const finir = () => {
     pharmacie = { lieux: pharmacie.lieux.filter((x) => !(x.centre === centre && remplaces.has(x.lieu))).concat(nouveaux) };
     sauver.pharmacie(pharmacie);
     pharma.apercu = null; pharma.lieu = nouveaux[0].lieu;
-    avis = { texte: `Dotation importée : ${pluriel(a.lignes.length, 'lot')} (${[...remplaces].join(', ')}).`, type: 'ok' };
+    const total = nouveaux.reduce((s, x) => s + x.lignes.length, 0);
+    avis = { texte: `Dotation ${completer ? 'complétée' : 'remplacée'} : ${pluriel(a.lignes.length, 'lot')} importé${a.lignes.length > 1 ? 's' : ''}, ${total} dans la base (${[...remplaces].join(', ')}).`, type: 'ok' };
   };
   if (!avecServeur()) { finir(); rendre(); return; }
   if (!navigator.onLine) { avis = { texte: 'Import impossible hors ligne : réessayez une fois connecté.', type: 'erreur' }; rendre({ garder: true }); return; }
   pharma.envoi = true; rendre({ garder: true });
-  appelerConnecte({ action: 'importerPharmacie', centre, lignes: a.lignes }).then((r) => {
+  appelerConnecte({ action: 'importerPharmacie', centre, mode: completer ? 'completer' : 'remplacer', lignes: a.lignes }).then((r) => {
     if (!r || !r.ok) throw new Error((r && r.erreur) || 'Import refusé');
     finir(); lancerSynchro();
   }).catch((err) => {
@@ -1383,7 +1389,7 @@ function surClic(ev) {
   if (act === 'per-filtre') { filtrePer = cible.dataset.valeur; rendre({ garder: true }); return; }
   if (act === 'pharma-filtre') { pharma.filtre = cible.dataset.valeur; rendre({ garder: true }); return; }
   if (act === 'pharma-lieu') { pharma.lieu = cible.dataset.valeur; rendre({ garder: true }); return; }
-  if (act === 'pharma-importer') { importerPharmacie(); return; }
+  if (act === 'pharma-importer') { importerPharmacie(cible.dataset.mode); return; }
   if (act === 'pharma-annuler') { pharma.apercu = null; rendre({ garder: true }); return; }
   if (act === 'synchro') { lancerSynchro(); return; }
   if (act === 'choisir-caserne') { choisirCaserne(cible.dataset.centre); return; }

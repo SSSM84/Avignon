@@ -2,7 +2,7 @@
 // Données FICTIVES (lots, prix et quantités inventés), dans la forme des exports réels.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { analyserExport, produitsDe, dateIso, nombre, sansPeremptions, catalogue, lieuxDe, articlesDepuisDotation } from '../js/pharmacie.js';
+import { analyserExport, produitsDe, dateIso, nombre, sansPeremptions, catalogue, lieuxDe, articlesDepuisDotation, completerLignes } from '../js/pharmacie.js';
 
 const COLS = ['Lieux', 'Produit', 'Date', 'N° lot/série', 'Qté', 'N° lot gaz', 'PMP', 'Prix d\'achat', 'stock mini', 'stock maxi', 'Etat',
   'Rés.Géo1', 'Rés.Géo2', 'Rés.Géo3', 'type_produit', 'Date d\'achat', 'Famille', 'Sous Famille', 'Nomenclature', 'Imputation',
@@ -84,4 +84,22 @@ test('créer un inventaire depuis la dotation : intertitres, quantités, dates d
   // Quantité valable plutôt que stock mini ; produits déjà présents non repris.
   const b = articlesDepuisDotation(produits, { quantite: 'valable', deja: ['Ventoline (salbutamol) 100 mcg/dose spray'.replace('spray', 'sray')], intertitres: false });
   assert.deepEqual(b.map((x) => [x.nom.slice(0, 9), x.quantite]), [['VITAMINE ', '5'], ['VOGALENE ', '3']]);
+});
+
+test('copie web : ligne sans date (aimant de test) reconnue, sans se coller au produit précédent', () => {
+  const sansDate = ['VLM TEST', 'AIMANT TEST', '', '329580001', '2', '', '38,0000', '38,0000', '0', '0', '', '#####', '#####', '#####', '1', '',
+    'DM NON STERILE', 'Monitorage', '76.01 FT', '60628', '', '', '', 'PAS DE LISTE', '1032400000000', '4', '0,00'];
+  const lignes = [LIGNES[0], sansDate, LIGNES[2]];
+  const web = ['MOI [CSP TEST] / pharmsap', 'Traçabilité / Inventaire', ...COLS.flatMap((c) => [c, 'none']), ...lignes.flatMap((l) => l.filter(Boolean)), 'Nb étiqu.\t', '1'].join('\n');
+  const r = analyserExport(web);
+  assert.equal(r.lignes.length, 3);
+  assert.equal(r.sansDate, 1);
+  assert.deepEqual([r.lignes[1].produit, r.lignes[1].peremption, r.lignes[1].lot, r.lignes[1].quantite, r.lignes[1].code], ['AIMANT TEST', '', '329580001', 2, '1032400000000']);
+  assert.equal(r.lignes[0].quantite, 4);
+});
+
+test('compléter la base avec un nouvel extrait', () => {
+  const [a, b, c, d, e] = analyserExport(TSV).lignes;
+  const base = completerLignes([a, b, c], [d, e, { ...a, lot: 'NOUVEAU', quantite: 1 }]);
+  assert.deepEqual(base.map((l) => l.lot), ['123', 'H0001', 'H0002', 'NOUVEAU']); // Ventoline remplacée, Vitamine A gardée
 });

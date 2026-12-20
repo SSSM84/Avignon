@@ -79,13 +79,21 @@ const debut = (t, j) => LETTRE.test(t[j] || '') && t[j] !== '#####' && LETTRE.te
 /** Forme 2 : copie de la page web, une cellule par ligne. */
 function lireCopieWeb(lignes) {
   const t = lignes.map((l) => l.trim()).filter((l) => l && l !== 'none');
+  // Les lieux se reconnaissent sur les lignes datées ; une ligne sans date (ex. un aimant de test) commence
+  // elle aussi par le nom d'un de ces lieux, suivi du produit.
+  const lieux = new Set();
+  for (let j = 0; j < t.length - 2; j++) if (debut(t, j)) lieux.add(t[j]);
   const debuts = [];
-  for (let j = 0; j < t.length - 2; j++) if (debut(t, j)) { debuts.push(j); j += 2; }
+  for (let j = 0; j < t.length - 1; j++) {
+    if (lieux.has(t[j]) && LETTRE.test(t[j + 1] || '') && !lieux.has(t[j + 1])) { debuts.push(j); j += 1; }
+  }
   return debuts.map((d, k) => {
     const r = t.slice(d, k + 1 < debuts.length ? debuts[k + 1] : t.length);
-    const o = { lieu: r[0], produit: r[1], peremption: r[2] };
-    const iPmp = r.findIndex((x, i) => i > 2 && DECIMAL4.test(x));
-    const avant = iPmp > 0 ? r.slice(3, iPmp) : r.slice(3, 5);
+    const date = DATE_FR.test(r[2] || '');
+    const o = { lieu: r[0], produit: r[1], peremption: date ? r[2] : '' };
+    const premier = date ? 3 : 2;
+    const iPmp = r.findIndex((x, i) => i >= premier && DECIMAL4.test(x));
+    const avant = iPmp > 0 ? r.slice(premier, iPmp) : r.slice(premier, premier + 2);
     // Entre la date et le PMP : [lot] quantité [lot gaz]. Un lot peut n'être fait que de chiffres (ex. 816).
     if (avant.length >= 2) { o.lot = avant[0]; o.quantite = avant[1]; } else { o.quantite = avant[0]; }
     if (iPmp > 0) {
@@ -95,8 +103,8 @@ function lireCopieWeb(lignes) {
       if (ENTIER.test(r[i] || '')) o.stockMini = r[i++];
       if (ENTIER.test(r[i] || '')) o.stockMaxi = r[i++];
     }
-    const iTab = r.findIndex((x, i) => i > 2 && TABLEAU.test(x));
-    const iNom = r.findIndex((x, i) => i > 2 && NOMENCLATURE.test(x));
+    const iTab = r.findIndex((x, i) => i >= premier && TABLEAU.test(x));
+    const iNom = r.findIndex((x, i) => i >= premier && NOMENCLATURE.test(x));
     if (iTab > 0) {
       o.liste = r[iTab];
       if (r[iTab + 1] && !LETTRE.test(r[iTab + 1])) o.code = r[iTab + 1];
@@ -188,4 +196,13 @@ export function articlesDepuisDotation(produits, { quantite = 'mini', deja = [],
   if (!intertitres || groupes.size < 2) return retenus.map(article);
   return [...groupes.keys()].sort((a, b) => a.localeCompare(b, 'fr'))
     .flatMap((g) => [{ nom: g, separateur: true }, ...groupes.get(g).map(article)]);
+}
+
+/**
+ * Import par morceaux (PharmSap ne se copie pas toujours d'un bloc) : les produits présents dans le nouvel extrait
+ * remplacent leurs anciens lots, les autres produits du lieu restent.
+ */
+export function completerLignes(anciennes, nouvelles) {
+  const remplaces = new Set(nouvelles.map((l) => `${l.lieu}|${cleProduit(l)}`));
+  return anciennes.filter((l) => !remplaces.has(`${l.lieu}|${cleProduit(l)}`)).concat(nouvelles);
 }
