@@ -366,3 +366,4 @@ body.sans-defilement { overflow: hidden; }
 .ajout-sep { margin: 0; gap: 8px; }
 .gom-cadenas { position: absolute; bottom: -8px; left: -8px; width: 20px; height: 20px; border-radius: 10px; display: flex; align-items: center; justify-content: center;
   background: #37474f; color: #fff; border: 2px solid #fff; }
+.numero { display: inline-block; font-size: .7em; font-weight: 700; vertical-align: middle; padding: 1px 7px; border-radius: 6px; background: var(--texte); color: var(--surface); margin-left: 4px; }

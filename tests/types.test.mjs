@@ -194,3 +194,21 @@ test('articles rattachés à une vue : filtrés par vue, répercutés sur les ex
   supprimerVue(t.typpocha, 'vuedessu');
   assert.equal(t.typpocha.articles.find((a) => a.id === 'a2').vue, undefined);
 });
+
+test('exemplaires numérotés par type, numéros existants gardés', async () => {
+  const { numeroterExemplaires, estExemplaireNumerote } = await import('../js/types.js');
+  const t = table();
+  const e1 = copierDepuisModele(t, t.typesaca, 'vliavign', 0);
+  const e2 = copierDepuisModele(t, t.typesaca, 'vlicarpe', 0);
+  e2.numero = 5;
+  const poche = enfantNomme(t, e1.id, 'Poche perfusion');
+  assert.equal(estExemplaireNumerote(t, poche), false);
+  assert.equal(estExemplaireNumerote(t, t.typesaca), false);
+  const m = numeroterExemplaires(t);
+  assert.deepEqual(m.map((c) => c.id), [e1.id]);
+  assert.equal(e1.numero, 6);
+  assert.equal(numeroterExemplaires(t).length, 0);
+  // Déplacé dans un autre véhicule : même contenant, même numéro (les péremptions, rangées par id, suivent).
+  e1.parent = 'vlicarpe';
+  assert.equal(normaliser(e1).numero, 6);
+});

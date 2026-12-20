@@ -17,10 +17,10 @@ import { lireLigne, lireListe, completerArticle, chercher } from './saisie.js';
 import { analyserExport, produitsDe, lieuxDe, catalogue, articlesDepuisDotation, completerLignes } from './pharmacie.js';
 import {
   canonique, copierDepuisModele, repercuter, repercuterEnChaine, personnalisations, enRetard,
-  exemplairesReels, racineExemplaire, LIBELLES,
+  exemplairesReels, racineExemplaire, LIBELLES, numeroterExemplaires, estExemplaireNumerote,
 } from './types.js';
 
-export const VERSION = '0.11.2';
+export const VERSION = '0.12.0';
 const QUALITES = ['Infirmier', 'Médecin', 'Sapeur-pompier', 'Pharmacien', 'Autre'];
 
 let structure; let etat; let brouillons; let agent; let prefs; let arbre;
@@ -337,6 +337,10 @@ const nomAgent = () => (agent ? `${agent.nom}${agent.qualite ? ` (${agent.qualit
 
 // ---------- Utilitaires d'affichage ----------
 
+/** « N° 3 » d'un exemplaire de type, en étiquette. */
+const etiquetteNumero = (c) => (c && c.numero && estExemplaireNumerote(structure.contenants, c) ? ` <span class="numero">N° ${c.numero}</span>` : '');
+const texteNumero = (c) => (c && c.numero && estExemplaireNumerote(structure.contenants, c) ? ` n° ${c.numero}` : '');
+
 const e = (s) => String(s ?? '').replace(/[&<>"']/g, (x) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[x]));
 const pluriel = (n, mot, motPluriel) => `${n} ${n > 1 ? (motPluriel || `${mot}s`) : mot}`;
 const heure = (iso) => new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
@@ -386,7 +390,7 @@ function carte(c, ctxC) {
   const cat = CATEGORIES[c.categorie] && c.categorie !== 'primaire' ? `<span class="cat">${e(CATEGORIES[c.categorie].nom)}</span>` : '';
   return `<a class="carte ${b.classe}${vignetteDe(c) ? ' avec-photo' : ''}" href="#inv=${c.id}">
     ${vignetteDe(c) ? `<img class="vignette" data-photo="${e(vignetteDe(c))}" alt="">` : ''}
-    <span class="carte-titre">${e(c.nom) || '<em>Sans nom</em>'} ${cat}${c.scellable ? ' <span class="cat">🔒 Scellable</span>' : ''}</span>
+    <span class="carte-titre">${e(c.nom) || '<em>Sans nom</em>'}${etiquetteNumero(c)} ${cat}${c.scellable ? ' <span class="cat">🔒 Scellable</span>' : ''}</span>
     <span class="carte-etat">${texteEtat(b)}</span>
     ${b.total ? `<span class="barre"><span style="width:${pct}%"></span></span>` : ''}
     ${badges(b)}
@@ -410,7 +414,14 @@ function route() {
   return { ecran: 'accueil' };
 }
 
+/** Exemplaires de types sans numéro : on leur en donne un (administrateurs seulement, le serveur le refuse aux autres). */
+function numeroterSiBesoin() {
+  if (!peutModifier()) return;
+  numeroterExemplaires(structure.contenants).forEach((c) => enregistrer(c, false));
+}
+
 function rendre({ garder = false } = {}) {
+  numeroterSiBesoin();
   const y = window.scrollY;
   const r = route();
   let html;
@@ -786,10 +797,26 @@ function outilsContenant(c) {
     <form class="ajout" data-form="ajout-enfant"><label>Ajouter un sous-contenant <input name="nom" placeholder="ex. Poche perfusion" required></label><button class="bouton">Ajouter</button></form>
     ${typesPossibles(c).length ? `<form class="ajout" data-form="ajout-exemplaire">
       <label>Ranger ici un exemplaire d'un type <select name="type">${typesPossibles(c).map((x) => `<option value="${x.id}">${e(x.nom)}</option>`).join('')}</select></label>
-      <label>Nom <input name="nom" placeholder="ex. Sac ISP n°2" required></label><button class="bouton">Ajouter</button></form>` : ''}
+      <label>Nom <input name="nom" placeholder="ex. Sac adulte (le numéro est ajouté seul)" required></label><button class="bouton">Ajouter</button></form>` : ''}
+    ${estExemplaireNumerote(structure.contenants, c) ? `<label>Numéro <input data-act="c-numero" type="number" min="1" inputmode="numeric" value="${e(c.numero || '')}"></label>
+      <p class="aide">Le numéro identifie ce ${e(arbre.contenant(c.source).nom)} : déplacé dans un autre véhicule, il garde ses péremptions et son historique.</p>` : ''}
+    ${blocRangerExistant(c)}
     ${blocExemplaireGestion(c)}
   </section>
   ${outilsPhoto(c)}`;
+}
+
+/** Ranger ici un exemplaire numéroté qui est ailleurs (ex. le sac n° 3 passe de la réserve à la VLM 1). */
+function blocRangerExistant(c) {
+  if (arbre.dansUnModele(c.id)) return '';
+  const t = structure.contenants;
+  const possibles = Object.values(t)
+    .filter((x) => estExemplaireNumerote(t, x) && x.parent !== c.id && x.id !== c.id && !arbre.creeraitCycle(x.id, c.id))
+    .sort((a, b) => a.nom.localeCompare(b.nom, 'fr') || (a.numero || 0) - (b.numero || 0));
+  if (!possibles.length) return '';
+  return `<form class="ajout" data-form="ranger-existant">
+    <label>Ranger ici un contenant existant <select name="id">${possibles.map((x) => `<option value="${x.id}">${e(x.nom)}${e(texteNumero(x))} (${e(x.parent ? arbre.cheminNoms(x.parent) : 'nulle part')})</option>`).join('')}</select></label>
+    <button class="bouton">Ranger ici</button></form>`;
 }
 
 // ---------- Photos et gommettes ----------
@@ -832,7 +859,7 @@ function blocPhoto(c, cx) {
     const cible = arbre.contenant(p.cible);
     const b = arbre.dansUnModele(cible.id) ? null : bilan(arbre, cible.id, cx);
     return `<a class="gommette ${b ? b.classe : 'type'}${gestion && aPoser === `g:${p.cible}` ? ' choisie' : ''}" href="#inv=${p.cible}" data-gommette="${p.cible}"
-      style="left:${(p.x * 100).toFixed(2)}%;top:${(p.y * 100).toFixed(2)}%" title="${e(cible.nom)}${cible.scellable ? ' (scellé)' : ''}" aria-label="${e(cible.nom)}${cible.scellable ? ', scellé' : ''}">${e(p.texte || '')}${cible.scellable ? CADENAS : ''}${voitPer() ? badgePer(b) : ''}</a>`;
+      style="left:${(p.x * 100).toFixed(2)}%;top:${(p.y * 100).toFixed(2)}%" title="${e(cible.nom)}${e(texteNumero(cible))}${cible.scellable ? ' (scellé)' : ''}" aria-label="${e(cible.nom)}${e(texteNumero(cible))}${cible.scellable ? ', scellé' : ''}">${e(p.texte || '')}${cible.scellable ? CADENAS : ''}${voitPer() ? badgePer(b) : ''}</a>`;
   }).join('')}
     ${fleches.map((f) => {
     const dest = vues.find((v) => v.cle === f.vers);
@@ -1108,7 +1135,7 @@ function ecranInventaire(id) {
   }
 
   return `${fil}${blocAvis()}
-    <div class="titre-ecran"><h1>${e(c.nom) || 'Sans nom'}</h1>${c.categorie && c.categorie !== 'primaire' ? `<span class="cat">${e(CATEGORIES[c.categorie].nom)}</span>` : ''}</div>
+    <div class="titre-ecran"><h1>${e(c.nom) || 'Sans nom'}${etiquetteNumero(c)}</h1>${c.categorie && c.categorie !== 'primaire' ? `<span class="cat">${e(CATEGORIES[c.categorie].nom)}</span>` : ''}</div>
     ${b.total ? `<div class="resume ${b.classe}"><span>${texteEtat(b)}</span>${enfants.length ? `<span class="barre"><span style="width:${Math.round((100 * b.faits) / b.total)}%"></span></span>` : ''}${badges(b)}
       ${b.listeManquants.length ? `<details><summary>Voir les manquants</summary><ul>${b.listeManquants.map((m) => `<li>${e(m.nom)} <a href="#inv=${m.ou}">${e(arbre.cheminNoms(m.ou))}</a></li>`).join('')}</ul></details>` : ''}
       ${b.remarques.length ? `<details><summary>${pluriel(b.remarques.length, 'remarque')}</summary><ul>${b.remarques.map((r) => `<li>« ${e(r.texte)} » (${e(r.agent)}, <a href="#inv=${r.ou}">${e(arbre.cheminNoms(r.ou))}</a>)</li>`).join('')}</ul></details>` : ''}
@@ -1809,6 +1836,13 @@ function surChangement(ev) {
   // Gestion
   if (act === 'c-nom') { c.nom = t.value.trim(); enregistrer(c, false); return; }
   if (act === 'c-cat') { c.categorie = t.value; enregistrer(c, false); return; }
+  if (act === 'c-numero') {
+    const n = Number(t.value);
+    if (!Number.isInteger(n) || n < 1) { t.value = c.numero || ''; return; }
+    const doublon = Object.values(structure.contenants).find((x) => x.id !== c.id && x.source === c.source && x.numero === n && estExemplaireNumerote(structure.contenants, x));
+    if (doublon) { avis = { texte: `Le n° ${n} est déjà pris par « ${doublon.nom} » (${arbre.cheminNoms(doublon.parent)}).`, type: 'erreur' }; rendre({ garder: true }); return; }
+    c.numero = n; enregistrer(c); return;
+  }
   if (act === 'c-scel') { if (t.checked) c.scellable = true; else delete c.scellable; enregistrer(c); return; }
   if (act === 'c-lieu') { if (t.value) c.lieu = true; else delete c.lieu; enregistrer(c); return; }
   if (act === 'c-centre') { c.centre = t.value; enregistrer(c); return; }
@@ -1880,6 +1914,16 @@ function surEnvoi(ev) {
       const id = nouvelId();
       enregistrer({ id, parent: '', nom, ordre: arbre.types().length, categorie: 'mobile', modele: true, articles: [] }, false);
       location.hash = `#inv=${id}`; break;
+    }
+    case 'ranger-existant': {
+      const c = contenantCourant();
+      const x = arbre.contenant(donnees.id);
+      if (!c || !x || !peutModifier() || arbre.creeraitCycle(x.id, c.id)) return;
+      const avant = x.parent ? arbre.cheminNoms(x.parent) : '';
+      x.parent = c.id; x.ordre = arbre.enfants(c.id).length;
+      enregistrer(x, false);
+      avis = { texte: `« ${x.nom}${texteNumero(x)} » rangé ici${avant ? ` (il était dans ${avant})` : ''}. Ses péremptions et son historique le suivent.`, type: 'ok' };
+      rendre({ garder: true }); break;
     }
     case 'ajout-enfant': {
       const c = contenantCourant();

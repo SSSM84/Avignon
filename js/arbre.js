@@ -56,6 +56,8 @@ export function normaliser(c) {
     // Vignette du véhicule (menu, accueil) ; sans elle, la photo de la vue principale en tient lieu.
     ...(PHOTO.test(String(c.vignette || '')) ? { vignette: String(c.vignette) } : {}),
     ...(c.scellable ? { scellable: true } : {}),
+    // Numéro d'un exemplaire de type (« Sac adulte n° 3 ») : il l'identifie quand il change de véhicule.
+    ...(Number.isInteger(Number(c.numero)) && Number(c.numero) > 0 ? { numero: Number(c.numero) } : {}),
     // Inventaire type (tronc commun) et exemplaires : voir types.js.
     ...(c.modele ? { modele: true } : {}),
     ...(c.source && ID.test(String(c.source)) ? { source: String(c.source) } : {}),

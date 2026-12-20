@@ -255,3 +255,24 @@ export function repercuterEnChaine(t, m, choisis = exemplairesDe(t, m.id)) {
   }
   return bilan;
 }
+
+/** Exemplaire « racine » d'un type (un sac, pas une de ses poches) : c'est lui qui porte un numéro. */
+export const estExemplaireNumerote = (t, c) => Boolean(c && !c.supprime && c.source && t[c.source] && t[c.source].modele && !dansUnModele(t, c.id));
+
+/**
+ * Donne un numéro aux exemplaires de chaque type qui n'en ont pas : à la suite du plus grand, dans l'ordre de
+ * leurs identifiants (même résultat sur tous les appareils). Rend les contenants modifiés.
+ */
+export function numeroterExemplaires(t) {
+  const parType = new Map();
+  Object.values(t).filter((c) => estExemplaireNumerote(t, c)).forEach((c) => {
+    if (!parType.has(c.source)) parType.set(c.source, []);
+    parType.get(c.source).push(c);
+  });
+  const modifies = [];
+  parType.forEach((liste) => {
+    let max = Math.max(0, ...liste.map((c) => c.numero || 0));
+    liste.filter((c) => !c.numero).sort((a, b) => a.id.localeCompare(b.id)).forEach((c) => { max += 1; c.numero = max; modifies.push(c); });
+  });
+  return modifies;
+}
