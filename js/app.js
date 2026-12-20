@@ -20,7 +20,7 @@ import {
   exemplairesReels, racineExemplaire, LIBELLES, numeroterExemplaires, estExemplaireNumerote,
 } from './types.js';
 
-export const VERSION = '0.12.2';
+export const VERSION = '0.12.3';
 const QUALITES = ['Infirmier', 'Médecin', 'Sapeur-pompier', 'Pharmacien', 'Autre'];
 
 let structure; let etat; let brouillons; let agent; let prefs; let arbre;
@@ -1133,6 +1133,9 @@ function ecranInventaire(id) {
   const estType = arbre.dansUnModele(c.id);
   const fil = `<nav class="fil" aria-label="Chemin"><a href="#">Accueil</a>${estType ? ' › <a href="#types">Types</a>' : ''}${chemin.slice(0, -1).map((x) => ` › <a href="#inv=${x.id}">${e(x.nom)}</a>`).join('')}</nav>`;
   const enfants = arbre.enfants(c.id);
+  // Hors mode Modifier, un sous-contenant placé par une gommette sur une photo (d'une des vues) ne se répète pas en dessous.
+  const surPhoto = new Set(vuesDe(c).filter((x) => x.photo).flatMap((x) => x.points.map((p) => p.cible)));
+  const grille = gestion ? enfants : enfants.filter((x) => !surPhoto.has(x.id));
   const articles = aCocher(c);
   const br = brouillon(c);
   const v = verifEnCours(etat.verifs[c.id], jour(), cx.periodicite);
@@ -1182,7 +1185,7 @@ function ecranInventaire(id) {
     ${blocPhoto(c, cx)}
     ${gestion ? liste : ''}
     ${gestion ? outilsContenant(c) : ''}
-    ${enfants.length ? `<div class="grille">${enfants.map((x) => carte(x, cx)).join('')}</div>` : ''}
+    ${grille.length ? `<div class="grille">${grille.map((x) => carte(x, cx)).join('')}</div>` : ''}
     ${gestion ? '' : liste}
     ${!enfants.length && !articles.length && !gestion ? '<p class="aide">Ce contenant est vide. Appuyez sur « Modifier » pour ajouter des sous-contenants ou une liste.</p>' : ''}`;
 }
