@@ -364,3 +364,5 @@ body.sans-defilement { overflow: hidden; }
 .liste .sep.sep-vide { padding: 0; margin: 10px 0 6px; border-bottom: 2px solid var(--bord); height: 0; }
 .sep-edition.sans-titre .ed-nom { border-style: dashed !important; font-weight: 400 !important; text-transform: none !important; }
 .ajout-sep { margin: 0; gap: 8px; }
+.gom-cadenas { position: absolute; bottom: -8px; left: -8px; width: 20px; height: 20px; border-radius: 10px; display: flex; align-items: center; justify-content: center;
+  background: #37474f; color: #fff; border: 2px solid #fff; }

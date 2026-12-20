@@ -20,7 +20,7 @@ import {
   exemplairesReels, racineExemplaire, LIBELLES,
 } from './types.js';
 
-export const VERSION = '0.11.1';
+export const VERSION = '0.11.2';
 const QUALITES = ['Infirmier', 'Médecin', 'Sapeur-pompier', 'Pharmacien', 'Autre'];
 
 let structure; let etat; let brouillons; let agent; let prefs; let arbre;
@@ -813,6 +813,9 @@ function vueCourante(c) {
 /** Vignette d'un contenant (menu, cartes) : la sienne, sinon la photo de sa première vue. */
 const vignetteDe = (c) => c.vignette || vuesDe(c).map((v) => v.photo).find(Boolean) || '';
 
+/** Cadenas posé sur la gommette d'un contenant scellable. */
+const CADENAS = '<span class="gom-cadenas" aria-hidden="true"><svg viewBox="0 0 24 24" width="12" height="12"><path fill="currentColor" d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5Zm-3 8V7a3 3 0 0 1 6 0v3H9Z"/></svg></span>';
+
 function blocPhoto(c, cx) {
   const vues = vuesDe(c);
   const vc = vueCourante(c);
@@ -829,7 +832,7 @@ function blocPhoto(c, cx) {
     const cible = arbre.contenant(p.cible);
     const b = arbre.dansUnModele(cible.id) ? null : bilan(arbre, cible.id, cx);
     return `<a class="gommette ${b ? b.classe : 'type'}${gestion && aPoser === `g:${p.cible}` ? ' choisie' : ''}" href="#inv=${p.cible}" data-gommette="${p.cible}"
-      style="left:${(p.x * 100).toFixed(2)}%;top:${(p.y * 100).toFixed(2)}%" title="${e(cible.nom)}" aria-label="${e(cible.nom)}">${e(p.texte || '')}${voitPer() ? badgePer(b) : ''}</a>`;
+      style="left:${(p.x * 100).toFixed(2)}%;top:${(p.y * 100).toFixed(2)}%" title="${e(cible.nom)}${cible.scellable ? ' (scellé)' : ''}" aria-label="${e(cible.nom)}${cible.scellable ? ', scellé' : ''}">${e(p.texte || '')}${cible.scellable ? CADENAS : ''}${voitPer() ? badgePer(b) : ''}</a>`;
   }).join('')}
     ${fleches.map((f) => {
     const dest = vues.find((v) => v.cle === f.vers);
