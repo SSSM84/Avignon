@@ -124,6 +124,7 @@ function lireCopieWeb(lignes) {
  * sans produit ou sans date lisible.
  */
 export function analyserExport(texte) {
+  if (/<(html|table|tr|div)[\s>]/i.test(String(texte || '').slice(0, 200000))) return analyserHtml(texte);
   const lignes = String(texte || '').replace(/\r\n?/g, '\n').split('\n');
   const brutes = lireTableau(lignes) || lireCopieWeb(lignes);
   const propres = brutes.map(normaliserLigne);
@@ -205,4 +206,28 @@ export function articlesDepuisDotation(produits, { quantite = 'mini', deja = [],
 export function completerLignes(anciennes, nouvelles) {
   const remplaces = new Set(nouvelles.map((l) => `${l.lieu}|${cleProduit(l)}`));
   return anciennes.filter((l) => !remplaces.has(`${l.lieu}|${cleProduit(l)}`)).concat(nouvelles);
+}
+
+const ENTITES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', eacute: 'é', egrave: 'è', ecirc: 'ê', agrave: 'à', ccedil: 'ç', ocirc: 'ô', deg: '°' };
+const decoder = (s) => s.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (m, c) => {
+  if (c[0] === '#') return String.fromCodePoint(c[1] === 'x' || c[1] === 'X' ? parseInt(c.slice(2), 16) : Number(c.slice(1)));
+  return ENTITES[c.toLowerCase()] ?? m;
+});
+const texteBrut = (h) => decoder(h.replace(/<[^>]*>/g, ' ')).replace(/\s+/g, ' ').trim();
+
+/**
+ * Page PharmSap enregistrée (Ctrl+S, .html) : on lit le tableau ligne à ligne (cellules vides comprises) ;
+ * si la page n'a pas de tableau lisible, on retombe sur son texte, une cellule par ligne, comme une copie web.
+ */
+export function analyserHtml(html) {
+  const h = String(html || '').replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<!--[\s\S]*?-->/gi, ' ');
+  const rangees = [...h.matchAll(/<tr[\s>][\s\S]*?<\/tr>/gi)].map((m) => [...m[0].matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map((c) => texteBrut(c[1])))
+    .filter((r) => r.some(Boolean));
+  if (rangees.length) {
+    const r = analyserExport(rangees.map((x) => x.join('\t')).join('\n'));
+    if (r.lignes.length) return r;
+  }
+  const morceaux = decoder(h.replace(/<(br|\/?(div|p|td|th|tr|li|span|table))[^>]*>/gi, '\n').replace(/<[^>]*>/g, ''))
+    .split('\n').map((x) => x.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  return analyserExport(morceaux.join('\n'));
 }

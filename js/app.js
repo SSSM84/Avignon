@@ -1181,11 +1181,12 @@ function blocImportPharmacie() {
   return `<details class="panneau" ${a || !lieuxPharmacie().length ? 'open' : ''}><summary><strong>Importer un export PharmSap</strong></summary>
     <p class="aide">Dans PharmSap, ouvrir <em>Traçabilité / Inventaire</em>, filtrer sur le lieu (ex. AVIGNON VLM N° 1),
       tout sélectionner dans le tableau et coller ici. Un tableau copié depuis Excel, ou un fichier CSV / TSV, convient aussi.
+      Sans export Excel : enregistrer la page avec Ctrl+S (format « page web complète » ou « HTML ») et choisir ce fichier.
       L'export peut être collé en plusieurs fois : « Compléter » remplace seulement les produits de l'extrait et garde les autres ;
       « Tout remplacer » efface d'abord tout le lieu PharmSap (${e(centre.nom)}).</p>
     <form data-form="pharma-lire">
       <label>Export collé <textarea name="texte" rows="5" placeholder="Coller ici le tableau PharmSap"></textarea></label>
-      <label>ou fichier <input type="file" data-act="pharma-fichier" accept=".csv,.tsv,.txt,text/plain,text/csv"></label>
+      <label>ou fichier <input type="file" data-act="pharma-fichier" accept=".csv,.tsv,.txt,.html,.htm,text/plain,text/csv,text/html"></label>
       <button class="bouton">Lire l'export</button>
     </form>
     ${a ? `<div class="apercu">

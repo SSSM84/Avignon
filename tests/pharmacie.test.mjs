@@ -103,3 +103,15 @@ test('compléter la base avec un nouvel extrait', () => {
   const base = completerLignes([a, b, c], [d, e, { ...a, lot: 'NOUVEAU', quantite: 1 }]);
   assert.deepEqual(base.map((l) => l.lot), ['123', 'H0001', 'H0002', 'NOUVEAU']); // Ventoline remplacée, Vitamine A gardée
 });
+
+test('page PharmSap enregistrée en HTML (Ctrl+S) : tableau ou simples blocs', () => {
+  const td = (v) => `<td class="x">${v.replace('&', '&amp;') || '&nbsp;'}</td>`;
+  const table = `<html><body><script>var a = "<tr><td>piège</td></tr>";</script><table><tr>${COLS.map((c) => `<th>${c}</th>`).join('')}</tr>
+    ${LIGNES.map((l) => `<tr>${l.map(td).join('')}</tr>`).join('\n')}</table></body></html>`;
+  assert.equal(analyserExport(table).lignes.length, 5);
+  assert.equal(analyserExport(table).lignes[2].lot, '123');
+  const blocs = `<html><body><div>Traçabilité / Inventaire</div>${LIGNES.map((l) => l.map((v) => `<div class="cel">${v}</div>`).join('')).join('')}</body></html>`;
+  const r = analyserExport(blocs);
+  assert.equal(r.lignes.length, 5);
+  assert.equal(r.lignes[0].code, '1011200001580');
+});
