@@ -244,6 +244,26 @@ main { flex: 1; width: 100%; max-width: 860px; margin: 0 auto; padding: 16px; ou
 .gommette.vide { background: #757575; }
 .gommette.type { background: #7e57c2; }
 .gommette.choisie { outline: 4px solid #ffeb3b; outline-offset: 2px; }
+/* Flèches vers une autre vue (comme MySMUR) : rond transparent, flèche orientée */
+.fleche {
+  position: absolute; transform: translate(-50%, -50%); z-index: 2; width: 54px; height: 54px; border-radius: 50%; padding: 0; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; line-height: 1;
+  background: rgba(255,255,255,.28); border: 2.5px solid rgba(255,255,255,.9); box-shadow: 0 1px 6px rgba(0,0,0,.35);
+  -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px);
+}
+.fleche span { display: block; font-size: 1.9rem; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.7); transform: rotate(var(--a, 0deg)); }
+.fleche:hover, .fleche:focus-visible { background: rgba(255,255,255,.45); }
+.fleche.choisie { border-color: #ffeb3b; box-shadow: 0 0 0 4px rgba(255,235,59,.5); }
+.fleche.orpheline { border-style: dashed; opacity: .6; }
+.onglets-vues { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+.onglet-vue { font: inherit; font-size: .9rem; padding: 6px 12px; min-height: 36px; border-radius: 999px; border: 1px solid var(--bord); background: var(--surface); color: var(--texte); cursor: pointer; }
+.onglet-vue[aria-selected="true"] { background: var(--bleu); border-color: var(--bleu); color: #fff; }
+.onglet-vue.ajout-vue { border-style: dashed; color: var(--bleu); }
+.vignette-apercu { display: block; width: 160px; height: 100px; object-fit: cover; border-radius: 10px; margin: 6px 0; background: var(--gris-clair); }
+.liens-menu a.vehicule { justify-content: flex-start; gap: 12px; }
+.mini { flex: none; width: 48px; height: 36px; border-radius: 8px; object-fit: cover; background: var(--gris-clair); }
+.mini.sans { display: inline-flex; align-items: center; justify-content: center; font-size: 1.1rem; color: var(--doux); }
+.vehicule .nom { min-width: 0; overflow-wrap: anywhere; }
 .gom-per { position: absolute; top: -8px; right: -8px; min-width: 20px; height: 20px; border-radius: 10px; font-size: .75rem;
   display: flex; align-items: center; justify-content: center; border: 2px solid #fff; color: #fff; padding: 0 3px; }
 .gom-per.perime { background: #c62828; }
@@ -283,6 +303,34 @@ ul.comptes .actions { margin-top: 4px; }
 .lots .per-date { font-size: .8rem; }
 .apercu { margin-top: 10px; }
 @media print { .produit { break-inside: avoid; } .produit .lots { display: table; } }
+/* Recadrage et bibliothèque de photos (écrans pleins) */
+body.sans-defilement { overflow: hidden; }
+.recadrage, .bibliotheque { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; background: #0d0d0f; color: #f2f2f4;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.recadrage { z-index: 21; }
+.bibliotheque { background: var(--fond); color: var(--texte); }
+.recadrage-haut { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; }
+.recadrage-haut strong { flex: 1; text-align: center; font-size: 1rem; }
+.recadrage .recadrage-haut .bouton:not(.principal) { background: transparent; color: #fff; border-color: rgba(255,255,255,.6); }
+.recadrage-scene { flex: 1; min-height: 0; position: relative; }
+.recadrage-scene canvas { position: absolute; inset: 0; touch-action: none; display: block; }
+.recadrage-bas { flex: none; padding: 8px 16px 14px; display: flex; flex-direction: column; gap: 8px; }
+.recadrage-redresser { display: grid; grid-template-columns: auto auto; justify-content: space-between; gap: 4px 10px; font-size: .95rem; }
+.recadrage-redresser output { font-variant-numeric: tabular-nums; }
+.recadrage-redresser input { grid-column: 1 / -1; width: 100%; min-height: 36px; accent-color: #fff; }
+.recadrage-bas .actions { justify-content: center; }
+.recadrage-bas .bouton { background: transparent; color: #fff; border-color: rgba(255,255,255,.6); }
+.bibliotheque-corps { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 16px 24px; display: flex; flex-direction: column; gap: 12px; }
+.bibliotheque .fil { font-size: .95rem; }
+.bibliotheque .lien { background: none; border: 0; padding: 0; font: inherit; color: var(--bleu); text-decoration: underline; cursor: pointer; }
+.bibliotheque-dossiers { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.bibliotheque .dossier { min-height: 52px; display: flex; align-items: center; gap: 8px; padding: 8px 12px; text-align: left; font: inherit; font-weight: 600;
+  background: var(--surface); color: var(--texte); border: 1px solid var(--bord); border-radius: var(--rayon); cursor: pointer; }
+.bibliotheque-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; }
+.vignette-biblio { aspect-ratio: 1; padding: 0; border: 0; border-radius: 8px; overflow: hidden; background: var(--gris-clair); cursor: pointer; }
+.vignette-biblio img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.vignette-biblio .sans-apercu { display: block; padding: 6px; font-size: .75rem; color: var(--doux); word-break: break-all; }
+.vignette-biblio:focus-visible { outline: 3px solid var(--bleu); outline-offset: 2px; }
 
 </style>
 </head>
@@ -615,6 +663,12 @@ function normaliser(c) {
     // Photo (identifiant Drive, ou 'local-…' tant qu'elle n'est pas envoyée) et gommettes menant aux sous-contenants.
     ...(PHOTO.test(String(c.photo || '')) ? { photo: String(c.photo) } : {}),
     points: pointsPropres(c.points),
+    // Vues supplémentaires (autre angle, tiroir ouvert…) et flèches pour passer d'une vue à l'autre (comme MySMUR).
+    ...(c.nomVue ? { nomVue: String(c.nomVue).slice(0, 40) } : {}),
+    ...(flechesPropres(c.fleches).length ? { fleches: flechesPropres(c.fleches) } : {}),
+    ...(vuesPropres(c.vues).length ? { vues: vuesPropres(c.vues) } : {}),
+    // Vignette du véhicule (menu, accueil) ; sans elle, la photo de la vue principale en tient lieu.
+    ...(PHOTO.test(String(c.vignette || '')) ? { vignette: String(c.vignette) } : {}),
     ...(c.scellable ? { scellable: true } : {}),
     // Inventaire type (tronc commun) et exemplaires : voir types.js.
     ...(c.modele ? { modele: true } : {}),
@@ -635,6 +689,56 @@ function pointsPropres(points) {
     cible: String(p.cible), x: arrondi(p.x), y: arrondi(p.y),
     ...(p.texte ? { texte: String(p.texte).slice(0, 4) } : {}),
   }));
+}
+
+/**
+ * Flèches posées sur une vue : rond qui mène à une autre vue du même contenant (comme MySMUR).
+ * `vers` : clé de la vue ('' = vue principale) ; `angle` : direction en degrés (0 = vers la droite, par pas de 45).
+ */
+function flechesPropres(liste) {
+  if (!Array.isArray(liste)) return [];
+  const arrondi = (v) => Math.round(Math.min(1, Math.max(0, Number(v) || 0)) * 10000) / 10000;
+  return liste.filter((f) => f && typeof f.vers === 'string' && (f.vers === '' || ID.test(f.vers))).slice(0, 20).map((f) => {
+    const a = ((Math.round((Number(f.angle) || 0) / 45) * 45) % 360 + 360) % 360;
+    return { vers: f.vers, x: arrondi(f.x), y: arrondi(f.y), ...(a ? { angle: a } : {}) };
+  });
+}
+
+/** Vues supplémentaires d'un contenant : { id, nom, photo, points, fleches }. */
+function vuesPropres(vues) {
+  if (!Array.isArray(vues)) return [];
+  return vues.filter((v) => v && ID.test(String(v.id))).slice(0, 12).map((v) => ({
+    id: String(v.id), nom: String(v.nom || '').slice(0, 40),
+    ...(PHOTO.test(String(v.photo || '')) ? { photo: String(v.photo) } : {}),
+    points: pointsPropres(v.points), fleches: flechesPropres(v.fleches),
+  }));
+}
+
+/** Toutes les vues d'un contenant : la principale (clé '', champs du contenant) puis les supplémentaires. */
+function vuesDe(c) {
+  return [{ cle: '', nom: c.nomVue || 'Vue 1', photo: c.photo || '', points: c.points || [], fleches: c.fleches || [] },
+    ...(c.vues || []).map((v, i) => ({ cle: v.id, nom: v.nom || `Vue ${i + 2}`, photo: v.photo || '', points: v.points || [], fleches: v.fleches || [] }))];
+}
+
+/** Écrit dans une vue (la principale : champs du contenant). */
+function majVue(c, cle, champs) {
+  if (!cle) {
+    if ('photo' in champs) { if (champs.photo) c.photo = champs.photo; else delete c.photo; }
+    if ('points' in champs) c.points = champs.points;
+    if ('fleches' in champs) { if (champs.fleches.length) c.fleches = champs.fleches; else delete c.fleches; }
+    if ('nom' in champs) { if (champs.nom) c.nomVue = champs.nom; else delete c.nomVue; }
+    return;
+  }
+  const v = (c.vues || []).find((x) => x.id === cle);
+  if (v) { Object.assign(v, champs); if (!v.photo) delete v.photo; }
+}
+
+/** Retire une vue supplémentaire, et les flèches qui y menaient. */
+function supprimerVue(c, cle) {
+  if (!cle) return;
+  c.vues = (c.vues || []).filter((v) => v.id !== cle);
+  if (!c.vues.length) delete c.vues;
+  vuesDe(c).forEach((v) => majVue(c, v.cle, { fleches: v.fleches.filter((f) => f.vers !== cle) }));
 }
 
 class Arbre {
@@ -864,6 +968,13 @@ const sigArticle = (a) => (a.separateur ? { separateur: true, nom: a.nom }
 /** Gommette réduite à ce qui se répercute. */
 const sigPoint = (p) => ({ cible: p.cible, x: p.x, y: p.y, ...(p.texte ? { texte: p.texte } : {}) });
 
+/** Vues supplémentaires et flèches réduites à ce qui se répercute (`cible` : traduit les cibles des gommettes). */
+const sigVues = (c, cible = (x) => x) => ({
+  nomVue: c.nomVue || '', fleches: (c.fleches || []).map((f) => ({ ...f })),
+  vues: (c.vues || []).map((v) => ({ id: v.id, nom: v.nom, photo: v.photo || '', points: (v.points || []).map((p) => sigPoint({ ...p, cible: cible(p.cible) })), fleches: (v.fleches || []).map((f) => ({ ...f })) })),
+});
+const SANS_VUES = { nomVue: '', fleches: [], vues: [] };
+
 /** Gommettes du type traduites vers les sous-contenants de l'exemplaire (celles dont la cible manque sont retirées). */
 function traduirePoints(t, points, e) {
   return (points || []).map((p) => {
@@ -876,7 +987,7 @@ function traduirePoints(t, points, e) {
 function instantane(t, m) {
   return {
     nom: m.nom, ordre: m.ordre, categorie: m.categorie, scellable: m.scellable === true,
-    photo: m.photo || '', points: (m.points || []).map(sigPoint),
+    photo: m.photo || '', points: (m.points || []).map(sigPoint), vues: sigVues(m),
     articles: m.articles.map((a) => ({ id: a.id, ...sigArticle(a) })),
     enfants: enfantsDe(t, m.id).map((x) => x.id),
   };
@@ -888,13 +999,14 @@ function vueExemplaire(t, e) {
     nom: e.nom, ordre: e.ordre, categorie: e.categorie, scellable: e.scellable === true,
     photo: e.photo || '',
     points: (e.points || []).map((p) => sigPoint({ ...p, cible: (vivant(t, p.cible) || {}).source || p.cible })),
+    vues: sigVues(e, (id) => (vivant(t, id) || {}).source || id),
     articles: e.articles.map((a) => ({ id: a.id, ...sigArticle(a) })),
     // Un exemplaire d'un autre type rangé ici à la main n'est pas une copie d'un enfant du type.
     enfants: enfantsDe(t, e.id).filter((x) => !(vivant(t, x.source) || {}).modele).map((x) => x.source).filter(Boolean),
   };
 }
 
-const LIBELLES = { nom: 'nom', ordre: 'place', categorie: 'type de contenant', scellable: 'scellé', photo: 'photo', points: 'gommettes', articles: 'liste d\'articles', enfants: 'sous-contenants' };
+const LIBELLES = { nom: 'nom', ordre: 'place', categorie: 'type de contenant', scellable: 'scellé', photo: 'photo', points: 'gommettes', vues: 'autres vues', articles: 'liste d\'articles', enfants: 'sous-contenants' };
 
 /** Champs adaptés localement (différents de l'état du type à la dernière répercussion). */
 function personnalisations(t, e) {
@@ -903,7 +1015,7 @@ function personnalisations(t, e) {
   const racine = !vivant(t, e.parent) || !vivant(t, e.parent).source;
   return Object.keys(LIBELLES).filter((k) => !(racine && (k === 'nom' || k === 'ordre')))
     // Base d'avant la v0.4 : pas de photo ni de gommettes gardées, l'exemplaire n'en avait pas non plus.
-    .filter((k) => !egal(v[k], e.base[k] !== undefined ? e.base[k] : ({ photo: '', points: [] })[k]));
+    .filter((k) => !egal(v[k], e.base[k] !== undefined ? e.base[k] : ({ photo: '', points: [], vues: SANS_VUES })[k]));
 }
 const toutPersonnalise = (t, e) => personnalisations(t, e).length > 0 || enfantsDe(t, e.id).some((f) => toutPersonnalise(t, f));
 
@@ -911,8 +1023,15 @@ const toutPersonnalise = (t, e) => personnalisations(t, e).length > 0 || enfants
 function enRetard(t, e) {
   const m = vivant(t, e.source);
   if (!m || !e.base) return false;
-  if (!egal(instantane(t, m), e.base)) return true;
+  if (!egal(instantane(t, m), { vues: SANS_VUES, ...e.base })) return true; // base d'avant la v0.8 : sans vues
   return enfantsDe(t, e.id).some((f) => f.source && vivant(t, f.source) && !vivant(t, f.source).modele && enRetard(t, f));
+}
+
+/** Vues du type copiées sur l'exemplaire (mêmes clés de vue, gommettes traduites vers ses sous-contenants). */
+function copierVues(t, m, e) {
+  if (m.nomVue) e.nomVue = m.nomVue; else delete e.nomVue;
+  if ((m.fleches || []).length) e.fleches = copie(m.fleches); else delete e.fleches;
+  if ((m.vues || []).length) e.vues = m.vues.map((v) => ({ ...copie(v), points: traduirePoints(t, v.points, e) })); else delete e.vues;
 }
 
 /** Copie d'un contenant du type (et de tout ce qu'il contient) dans un exemplaire. */
@@ -922,6 +1041,7 @@ function copierDepuisModele(t, m, parent, ordre) {
   t[c.id] = c;
   enfantsDe(t, m.id).forEach((f) => copierDepuisModele(t, f, c.id, f.ordre));
   c.points = traduirePoints(t, m.points, c);
+  copierVues(t, m, c);
   return c;
 }
 
@@ -998,6 +1118,9 @@ function repercuter(t, e, m, forcer = false, racine = false) {
   if (forcer || egal(pointsIci, pointsBase)) e.points = traduirePoints(t, m.points, e);
   else if (!egal(pointsIci, nm.points)) r.conserves += 1;
   else e.points = e.points.filter((p) => vivant(t, p.cible));
+  // Vues et flèches : même règle que les gommettes.
+  if (forcer || egal(vueExemplaire(t, e).vues, base.vues || SANS_VUES)) copierVues(t, m, e);
+  else if (!egal(vueExemplaire(t, e).vues, nm.vues)) r.conserves += 1;
   const [articles, conserves] = fusionnerArticles(e, base.articles, m, forcer);
   e.articles = articles;
   r.conserves += conserves;
@@ -1350,7 +1473,8 @@ function reduire(fichier, cote = 1280, qualite = 0.72) {
 }
 
 /** Identifiants des photos utilisées par la structure. */
-const photosDe = (contenants) => Object.values(contenants).filter((c) => !c.supprime && c.photo).map((c) => c.photo);
+const photosDe = (contenants) => Object.values(contenants).filter((c) => !c.supprime)
+  .flatMap((c) => [c.photo, c.vignette, ...(c.vues || []).map((v) => v.photo)]).filter(Boolean);
 
 // ===== js/synchro.js =====
 // Synchronisation avec le backend Apps Script.
@@ -1458,13 +1582,387 @@ function synchroniser() {
   return enCours;
 }
 
+// ===== js/recadrage.js =====
+// Recadrer et redresser une photo avant de l'enregistrer (Louis, 2026-12-20).
+// Écran plein : la photo tournée (quarts de tour + redressement fin de -45° à +45°), un cadre à déplacer et
+// à redimensionner par ses coins et ses bords ; le cadre reste toujours dans la photo (pas de coins vides).
+// recadrerPhoto(source, { cote, qualite }) → data: URL JPEG (plus grand côté `cote`), ou null si annulé.
+
+const RECADRAGE_TRAVAIL = 2560; // plus grand côté de l'image de travail (mémoire des téléphones)
+
+/** Charge un File, un Blob ou une data: URL en image (orientation EXIF appliquée par le navigateur). */
+function chargerImage(source) {
+  return new Promise((ok, ko) => {
+    const url = typeof source === 'string' ? source : URL.createObjectURL(source);
+    const img = new Image();
+    img.onload = () => { if (typeof source !== 'string') URL.revokeObjectURL(url); ok(img); };
+    img.onerror = () => { if (typeof source !== 'string') URL.revokeObjectURL(url); ko(new Error('Image illisible par ce navigateur')); };
+    img.src = url;
+  });
+}
+
+/** Image de travail réduite à RECADRAGE_TRAVAIL px (canvas). */
+function imageDeTravail(img) {
+  const r = Math.min(1, RECADRAGE_TRAVAIL / Math.max(img.naturalWidth, img.naturalHeight));
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(img.naturalWidth * r));
+  c.height = Math.max(1, Math.round(img.naturalHeight * r));
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  return c;
+}
+
+// ---------- Géométrie (pure, testée) ----------
+
+/** Boîte englobante de l'image W×H tournée de `deg` degrés. */
+function boiteTournee(W, H, deg) {
+  const a = (deg * Math.PI) / 180;
+  const c = Math.abs(Math.cos(a)); const s = Math.abs(Math.sin(a));
+  return { w: W * c + H * s, h: W * s + H * c };
+}
+
+/** Le point (x, y) de la boîte englobante est-il dans l'image tournée ? */
+function dansImage(x, y, W, H, deg, marge = 0.5) {
+  const a = (deg * Math.PI) / 180;
+  const b = boiteTournee(W, H, deg);
+  const dx = x - b.w / 2; const dy = y - b.h / 2;
+  const u = dx * Math.cos(a) + dy * Math.sin(a);
+  const v = -dx * Math.sin(a) + dy * Math.cos(a);
+  return Math.abs(u) <= W / 2 + marge && Math.abs(v) <= H / 2 + marge;
+}
+
+/** Le cadre { x, y, w, h } est-il entièrement dans l'image tournée ? */
+const cadreDansImage = (r, W, H, deg) => [[r.x, r.y], [r.x + r.w, r.y], [r.x, r.y + r.h], [r.x + r.w, r.y + r.h]]
+  .every(([x, y]) => dansImage(x, y, W, H, deg));
+
+/** Plus grand cadre centré, aux proportions de la photo (après quarts de tour), qui tient dans l'image tournée. */
+function cadreMax(W, H, deg) {
+  const b = boiteTournee(W, H, deg);
+  const quart = Math.round(deg / 90 - 1e-9); // ±45° reste dans le quart de tour en cours
+  const fin = ((deg - quart * 90) * Math.PI) / 180;
+  const [w0, h0] = quart % 2 ? [H, W] : [W, H];
+  const c = Math.abs(Math.cos(fin)); const s = Math.abs(Math.sin(fin));
+  const k = Math.min(w0 / (w0 * c + h0 * s), h0 / (w0 * s + h0 * c));
+  const w = w0 * k; const h = h0 * k;
+  return { x: (b.w - w) / 2, y: (b.h - h) / 2, w, h };
+}
+
+/** Ramène le cadre dans l'image tournée : intersection avec le cadre maximal, ou cadre maximal s'il ne tient pas. */
+function ajusterCadre(r, W, H, deg) {
+  if (r && cadreDansImage(r, W, H, deg)) return r;
+  const m = cadreMax(W, H, deg);
+  if (!r) return m;
+  const x = Math.max(r.x, m.x); const y = Math.max(r.y, m.y);
+  const w = Math.min(r.x + r.w, m.x + m.w) - x; const h = Math.min(r.y + r.h, m.y + m.h) - y;
+  return w > m.w * 0.15 && h > m.h * 0.15 ? { x, y, w, h } : m;
+}
+
+// ---------- Écran ----------
+
+async function recadrerPhoto(source, { cote = 1280, qualite = 0.72, titre = 'Recadrer la photo' } = {}) {
+  const img = imageDeTravail(await chargerImage(source));
+  const W = img.width; const H = img.height;
+  let quart = 0; let fin = 0; // angle = quart × 90 + fin
+  const angle = () => quart * 90 + fin;
+  let cadre = cadreMax(W, H, 0);
+  let grille = false; // grille serrée pendant le redressement
+
+  const ecran = document.createElement('div');
+  ecran.className = 'recadrage';
+  ecran.setAttribute('role', 'dialog');
+  ecran.setAttribute('aria-modal', 'true');
+  ecran.setAttribute('aria-label', titre);
+  ecran.innerHTML = `
+    <div class="recadrage-haut"><button type="button" class="bouton" data-r="annuler">Annuler</button>
+      <strong>${titre}</strong><button type="button" class="bouton principal" data-r="valider">Valider</button></div>
+    <div class="recadrage-scene"><canvas aria-label="Photo : faites glisser le cadre ou ses coins pour recadrer"></canvas></div>
+    <div class="recadrage-bas">
+      <label class="recadrage-redresser">Redresser <output>0°</output>
+        <input type="range" min="-45" max="45" step="0.5" value="0" data-r="fin" aria-label="Redresser la photo, en degrés"></label>
+      <div class="actions">
+        <button type="button" class="bouton" data-r="gauche" aria-label="Tourner d'un quart de tour vers la gauche">↺ 90°</button>
+        <button type="button" class="bouton" data-r="droite" aria-label="Tourner d'un quart de tour vers la droite">↻ 90°</button>
+        <button type="button" class="bouton" data-r="carre">Carré</button>
+        <button type="button" class="bouton" data-r="raz">Réinitialiser</button>
+      </div>
+    </div>`;
+  document.body.appendChild(ecran);
+  document.body.classList.add('sans-defilement');
+  const scene = ecran.querySelector('.recadrage-scene');
+  const toile = ecran.querySelector('canvas');
+  const ctx = toile.getContext('2d');
+  const curseur = ecran.querySelector('[data-r="fin"]');
+  const sortie = ecran.querySelector('output');
+
+  // Passage boîte englobante ↔ toile (pixels CSS).
+  let vue = { k: 1, ox: 0, oy: 0 };
+  function dessiner() {
+    const dpr = window.devicePixelRatio || 1;
+    const L = scene.clientWidth; const Hs = scene.clientHeight;
+    if (toile.width !== Math.round(L * dpr) || toile.height !== Math.round(Hs * dpr)) {
+      toile.width = Math.round(L * dpr); toile.height = Math.round(Hs * dpr);
+      toile.style.width = `${L}px`; toile.style.height = `${Hs}px`;
+    }
+    const b = boiteTournee(W, H, angle());
+    const marge = 24;
+    const k = Math.min((L - 2 * marge) / b.w, (Hs - 2 * marge) / b.h);
+    vue = { k, ox: (L - b.w * k) / 2, oy: (Hs - b.h * k) / 2 };
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, L, Hs);
+    ctx.save();
+    ctx.translate(vue.ox + (b.w * k) / 2, vue.oy + (b.h * k) / 2);
+    ctx.rotate((angle() * Math.PI) / 180);
+    ctx.scale(k, k);
+    ctx.drawImage(img, -W / 2, -H / 2);
+    ctx.restore();
+    // Voile hors du cadre.
+    const x = vue.ox + cadre.x * k; const y = vue.oy + cadre.y * k; const w = cadre.w * k; const h = cadre.h * k;
+    ctx.fillStyle = 'rgba(0,0,0,.55)';
+    ctx.beginPath(); ctx.rect(0, 0, L, Hs); ctx.rect(x, y, w, h); ctx.fill('evenodd');
+    // Grille : tiers, ou serrée pendant le redressement pour aligner les bords.
+    const n = grille ? 8 : 3;
+    ctx.strokeStyle = grille ? 'rgba(255,255,255,.55)' : 'rgba(255,255,255,.4)'; ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let i = 1; i < n; i++) {
+      ctx.moveTo(x + (w * i) / n, y); ctx.lineTo(x + (w * i) / n, y + h);
+      ctx.moveTo(x, y + (h * i) / n); ctx.lineTo(x + w, y + (h * i) / n);
+    }
+    ctx.stroke();
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.strokeRect(x, y, w, h);
+    // Coins épais.
+    ctx.lineWidth = 5; const c = Math.min(22, w / 3, h / 3);
+    ctx.beginPath();
+    [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]].forEach(([px, py, sx, sy]) => {
+      ctx.moveTo(px, py + sy * c); ctx.lineTo(px, py); ctx.lineTo(px + sx * c, py);
+    });
+    ctx.stroke();
+    sortie.textContent = `${fin > 0 ? '+' : ''}${fin.toLocaleString('fr-FR')}°`;
+  }
+
+  function changerAngle() {
+    cadre = ajusterCadre(cadre, W, H, angle());
+    dessiner();
+  }
+
+  // Glisser : prise = 'deplacer' ou combinaison de bords 'g', 'd', 'h', 'b'.
+  let prise = null;
+  const versBoite = (ev) => {
+    const r = toile.getBoundingClientRect();
+    return { x: (ev.clientX - r.left - vue.ox) / vue.k, y: (ev.clientY - r.top - vue.oy) / vue.k };
+  };
+  function quellePrise(p) {
+    const t = 26 / vue.k; // zone de prise de 26 px autour des bords
+    const { x, y, w, h } = cadre;
+    if (p.x < x - t || p.x > x + w + t || p.y < y - t || p.y > y + h + t) return null;
+    let bords = '';
+    if (Math.abs(p.x - x) <= t) bords += 'g'; else if (Math.abs(p.x - (x + w)) <= t) bords += 'd';
+    if (Math.abs(p.y - y) <= t) bords += 'h'; else if (Math.abs(p.y - (y + h)) <= t) bords += 'b';
+    if (bords) return bords;
+    return p.x > x && p.x < x + w && p.y > y && p.y < y + h ? 'deplacer' : null;
+  }
+  function essayer(r) { if (cadreDansImage(r, W, H, angle())) { cadre = r; return true; } return false; }
+  function glisser(p) {
+    const { depart, cadre0 } = prise;
+    const dx = p.x - depart.x; const dy = p.y - depart.y;
+    const mini = Math.min(W, H) * 0.08;
+    if (prise.type === 'deplacer') {
+      // Essai complet, puis axe par axe, puis par petits pas : le cadre glisse le long du bord.
+      if (essayer({ ...cadre0, x: cadre0.x + dx, y: cadre0.y + dy })) return;
+      const avant = cadre;
+      if (!essayer({ ...avant, x: cadre0.x + dx })) essayer({ ...avant, x: avant.x + Math.sign(dx - (avant.x - cadre0.x)) * Math.min(Math.abs(dx - (avant.x - cadre0.x)), 4 / vue.k) });
+      if (!essayer({ ...cadre, y: cadre0.y + dy })) essayer({ ...cadre, y: cadre.y + Math.sign(dy - (cadre.y - cadre0.y)) * Math.min(Math.abs(dy - (cadre.y - cadre0.y)), 4 / vue.k) });
+      return;
+    }
+    let { x, y, w, h } = cadre0;
+    if (prise.type.includes('g')) { const nx = Math.min(x + w - mini, x + dx); w += x - nx; x = nx; }
+    if (prise.type.includes('d')) w = Math.max(mini, w + dx);
+    if (prise.type.includes('h')) { const ny = Math.min(y + h - mini, y + dy); h += y - ny; y = ny; }
+    if (prise.type.includes('b')) h = Math.max(mini, h + dy);
+    if (essayer({ x, y, w, h })) return;
+    // Hors de l'image : on cherche la plus grande avancée possible (dichotomie).
+    let bas = 0; let haut = 1;
+    for (let i = 0; i < 12; i++) {
+      const m = (bas + haut) / 2;
+      const r = { x: cadre0.x + (x - cadre0.x) * m, y: cadre0.y + (y - cadre0.y) * m, w: cadre0.w + (w - cadre0.w) * m, h: cadre0.h + (h - cadre0.h) * m };
+      if (cadreDansImage(r, W, H, angle())) { bas = m; cadre = r; } else haut = m;
+    }
+  }
+  toile.addEventListener('pointerdown', (ev) => {
+    const p = versBoite(ev); const type = quellePrise(p);
+    if (!type) return;
+    ev.preventDefault();
+    toile.setPointerCapture(ev.pointerId);
+    prise = { type, depart: p, cadre0: { ...cadre }, id: ev.pointerId };
+  });
+  toile.addEventListener('pointermove', (ev) => {
+    if (prise && ev.pointerId === prise.id) { glisser(versBoite(ev)); dessiner(); return; }
+    const t = quellePrise(versBoite(ev));
+    toile.style.cursor = !t ? 'default' : t === 'deplacer' ? 'move'
+      : ({ g: 'ew-resize', d: 'ew-resize', h: 'ns-resize', b: 'ns-resize', gh: 'nwse-resize', db: 'nwse-resize', dh: 'nesw-resize', gb: 'nesw-resize' })[t];
+  });
+  const lacher = (ev) => { if (prise && ev.pointerId === prise.id) prise = null; };
+  toile.addEventListener('pointerup', lacher);
+  toile.addEventListener('pointercancel', lacher);
+
+  curseur.addEventListener('input', () => { fin = Number(curseur.value); grille = true; changerAngle(); });
+  curseur.addEventListener('change', () => { grille = false; dessiner(); });
+
+  const redessiner = () => dessiner();
+  window.addEventListener('resize', redessiner);
+
+  function rendu() {
+    const r = Math.min(1, cote / Math.max(cadre.w, cadre.h));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(cadre.w * r)); c.height = Math.max(1, Math.round(cadre.h * r));
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+    g.imageSmoothingQuality = 'high';
+    const b = boiteTournee(W, H, angle());
+    g.scale(r, r);
+    g.translate(-cadre.x + b.w / 2, -cadre.y + b.h / 2);
+    g.rotate((angle() * Math.PI) / 180);
+    g.drawImage(img, -W / 2, -H / 2);
+    return c.toDataURL('image/jpeg', qualite);
+  }
+
+  return new Promise((ok) => {
+    function fermer(resultat) {
+      window.removeEventListener('resize', redessiner);
+      document.removeEventListener('keydown', clavier);
+      ecran.remove();
+      if (!document.querySelector('.recadrage, .bibliotheque')) document.body.classList.remove('sans-defilement');
+      ok(resultat);
+    }
+    function clavier(ev) { if (ev.key === 'Escape') { ev.stopPropagation(); fermer(null); } }
+    document.addEventListener('keydown', clavier);
+    ecran.addEventListener('click', (ev) => {
+      const b = ev.target.closest('[data-r]');
+      if (!b || b.tagName === 'INPUT') return;
+      const r = b.dataset.r;
+      if (r === 'annuler') fermer(null);
+      else if (r === 'valider') fermer(rendu());
+      else if (r === 'gauche' || r === 'droite') { quart = (quart + (r === 'droite' ? 1 : 3)) % 4; cadre = cadreMax(W, H, angle()); changerAngle(); }
+      else if (r === 'carre') {
+        const m = cadreMax(W, H, angle()); const cote2 = Math.min(m.w, m.h);
+        cadre = { x: m.x + (m.w - cote2) / 2, y: m.y + (m.h - cote2) / 2, w: cote2, h: cote2 }; dessiner();
+      } else if (r === 'raz') { quart = 0; fin = 0; curseur.value = '0'; cadre = cadreMax(W, H, 0); dessiner(); }
+    });
+    requestAnimationFrame(dessiner);
+    ecran.querySelector('[data-r="valider"]').focus();
+  });
+}
+
+// ===== js/bibliotheque.js =====
+// Bibliothèque de photos (Louis, 2026-12-20) : le dossier Drive « Photos » et ses sous-dossiers (VLM01, VLMHR,
+// PHARMACIE, CONTENANTS TYPES…), proposés dans l'appli avec un aperçu. Toucher une photo l'ouvre en grand dans
+// l'écran de recadrage ; « Annuler » y ramène à la bibliothèque. Réservé aux administrateurs (contrôlé par le serveur).
+// choisirDansBibliotheque(options de recadrerPhoto) → data: URL JPEG recadrée, ou null.
+
+
+const pagesBibliotheque = new Map(); // dossier → réponse du serveur (pages ajoutées les unes aux autres)
+let dossierBibliotheque = ''; // dernier dossier ouvert : on y revient la fois suivante
+
+const echapper = (s) => String(s ?? '').replace(/[&<>"']/g, (x) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[x]));
+
+async function demanderBibliotheque(requete) {
+  const r = await appelerConnecte({ action: 'bibliotheque', ...requete });
+  if (!r || !r.ok) throw new Error((r && r.erreur) || 'Bibliothèque indisponible');
+  return r;
+}
+
+function choisirDansBibliotheque(options = {}) {
+  const ecran = document.createElement('div');
+  ecran.className = 'bibliotheque';
+  ecran.setAttribute('role', 'dialog');
+  ecran.setAttribute('aria-modal', 'true');
+  ecran.setAttribute('aria-label', 'Bibliothèque de photos');
+  document.body.appendChild(ecran);
+  document.body.classList.add('sans-defilement');
+  let courant = null; // réponse affichée
+  let message = '';
+  let occupe = false;
+
+  function afficher() {
+    const d = courant;
+    ecran.innerHTML = `
+      <div class="recadrage-haut"><button type="button" class="bouton" data-b="fermer">Fermer</button>
+        <strong>Bibliothèque de photos</strong>
+        <button type="button" class="bouton" data-b="actualiser" aria-label="Actualiser la liste" title="Actualiser">↻</button></div>
+      <div class="bibliotheque-corps">
+        ${d ? `<nav class="fil" aria-label="Dossier">${d.chemin.map((x, i) => (i === d.chemin.length - 1
+    ? `<strong>${echapper(x.nom)}</strong>` : `<button type="button" class="lien" data-dossier="${echapper(x.id)}">${echapper(x.nom)}</button> ›`)).join(' ')}</nav>` : ''}
+        ${message ? `<p class="avis ${occupe ? '' : 'erreur'}" role="status">${echapper(message)}</p>` : ''}
+        ${d && d.dossiers.length ? `<div class="bibliotheque-dossiers">${d.dossiers.map((x) => `<button type="button" class="dossier" data-dossier="${echapper(x.id)}"><span aria-hidden="true">📁</span> ${echapper(x.nom)}</button>`).join('')}</div>` : ''}
+        ${d ? (d.images.length ? `<div class="bibliotheque-grille">${d.images.map((x) => `<button type="button" class="vignette-biblio" data-image="${echapper(x.id)}" title="${echapper(x.nom)}">
+            ${x.apercu ? `<img src="${x.apercu}" alt="${echapper(x.nom)}" loading="lazy">` : `<span class="sans-apercu">${echapper(x.nom)}</span>`}</button>`).join('')}</div>`
+    : (d.dossiers.length ? '' : '<p class="aide">Aucune photo dans ce dossier.</p>')) : ''}
+        ${d && d.suite ? '<button type="button" class="bouton" data-b="plus">Afficher plus de photos</button>' : ''}
+        <p class="aide">Touchez une photo pour l'ouvrir en grand, la recadrer et la redresser. La photo de la bibliothèque n'est pas modifiée.</p>
+      </div>`;
+  }
+
+  async function ouvrir(dossier, { forcer = false } = {}) {
+    if (!forcer && pagesBibliotheque.has(dossier)) { courant = pagesBibliotheque.get(dossier); message = ''; afficher(); return; }
+    occupe = true; message = 'Chargement des aperçus…'; afficher();
+    try {
+      const r = await demanderBibliotheque(dossier ? { dossier } : {});
+      pagesBibliotheque.set(dossier, r); if (!dossier) pagesBibliotheque.set(r.dossier.id, r);
+      courant = r; dossierBibliotheque = r.dossier.id; message = '';
+    } catch (err) { message = `Bibliothèque indisponible : ${err.message}`; }
+    occupe = false; afficher();
+  }
+
+  return new Promise((ok) => {
+    function fermer(resultat) {
+      document.removeEventListener('keydown', clavier);
+      ecran.remove();
+      if (!document.querySelector('.recadrage, .bibliotheque')) document.body.classList.remove('sans-defilement');
+      ok(resultat);
+    }
+    function clavier(ev) { if (ev.key === 'Escape' && !document.querySelector('.recadrage')) fermer(null); }
+    document.addEventListener('keydown', clavier);
+    ecran.addEventListener('click', async (ev) => {
+      if (occupe) return;
+      const t = ev.target.closest('[data-b], [data-dossier], [data-image]');
+      if (!t) return;
+      if (t.dataset.b === 'fermer') { fermer(null); return; }
+      if (t.dataset.b === 'actualiser') { ouvrir(courant ? courant.dossier.id : dossierBibliotheque, { forcer: true }); return; }
+      if (t.dataset.dossier) { ouvrir(t.dataset.dossier); return; }
+      if (t.dataset.b === 'plus' && courant) {
+        occupe = true; message = 'Chargement des aperçus…'; afficher();
+        try {
+          const r = await demanderBibliotheque({ dossier: courant.dossier.id, suite: courant.suite });
+          courant = { ...courant, images: [...courant.images, ...r.images], suite: r.suite };
+          pagesBibliotheque.set(courant.dossier.id, courant); message = '';
+        } catch (err) { message = `Bibliothèque indisponible : ${err.message}`; }
+        occupe = false; afficher(); return;
+      }
+      if (t.dataset.image) {
+        occupe = true; message = 'Ouverture de la photo…'; afficher();
+        let photo = '';
+        try {
+          const r = await appelerConnecte({ action: 'lireBibliotheque', id: t.dataset.image });
+          if (!r || !r.ok) throw new Error((r && r.erreur) || 'Photo indisponible');
+          photo = r.photo;
+        } catch (err) { message = `Photo indisponible : ${err.message}`; }
+        occupe = false; afficher();
+        if (!photo) return;
+        try {
+          const resultat = await recadrerPhoto(photo, options);
+          if (resultat) fermer(resultat);
+        } catch (err) { message = `Photo impossible : ${err.message}`; afficher(); }
+      }
+    });
+    ouvrir(dossierBibliotheque);
+  });
+}
+
 // ===== js/app.js =====
 // Interface de Check-list SDS84 : accueil des vecteurs, navigation dans l'arbre (#inv=<id>, l'URL est l'état,
 // comme dans MySMUR), liste à cocher avec quantités et péremptions, gestion de la structure, vue transversale
 // des péremptions, historique et réglages.
 
 
-const VERSION = '0.7.0';
+const VERSION = '0.9.0';
 const QUALITES = ['Infirmier', 'Médecin', 'Sapeur-pompier', 'Pharmacien', 'Autre'];
 
 let structure; let etat; let brouillons; let agent; let prefs; let arbre;
@@ -1473,7 +1971,8 @@ let demandesEnAttente = 0; // administrateurs : demandes d'accès à traiter
 let infosInscription = null; // centres et fonctions proposés dans le formulaire de demande
 let listeComptes = null; // écran Comptes (administrateurs)
 let gestion = false;
-let gommetteChoisie = ''; // sous-contenant dont on pose la gommette (gestion)
+let aPoser = ''; // gestion : « g:<sous-contenant> » (gommette) ou « f:<clé de vue> » (flèche) à poser sur la photo
+const vueActive = new Map(); // contenant → clé de la vue affichée (comme MySMUR)
 let filtrePer = 'tout'; // péremptions : tout, vecteurs, lieux, mobiles
 let confirmer = '';
 let avis = null; // { texte, type }
@@ -1805,8 +2304,8 @@ function carte(c, ctxC) {
   const b = bilan(arbre, c.id, ctxC);
   const pct = b.total ? Math.round((100 * b.faits) / b.total) : 0;
   const cat = CATEGORIES[c.categorie] && c.categorie !== 'primaire' ? `<span class="cat">${e(CATEGORIES[c.categorie].nom)}</span>` : '';
-  return `<a class="carte ${b.classe}${c.photo ? ' avec-photo' : ''}" href="#inv=${c.id}">
-    ${c.photo ? `<img class="vignette" data-photo="${e(c.photo)}" alt="">` : ''}
+  return `<a class="carte ${b.classe}${vignetteDe(c) ? ' avec-photo' : ''}" href="#inv=${c.id}">
+    ${vignetteDe(c) ? `<img class="vignette" data-photo="${e(vignetteDe(c))}" alt="">` : ''}
     <span class="carte-titre">${e(c.nom) || '<em>Sans nom</em>'} ${cat}</span>
     <span class="carte-etat">${texteEtat(b)}</span>
     ${b.total ? `<span class="barre"><span style="width:${pct}%"></span></span>` : ''}
@@ -1957,7 +2456,8 @@ function contenuMenu() {
 /** Véhicules (et lieux de stockage) rattachés à la caserne choisie (demande de Louis). */
 function blocVehiculesMenu(r) {
   const ouvert = r.ecran === 'inv' ? arbre.chemin(r.id)[0]?.id : '';
-  const lien = (v) => `<a href="#inv=${e(v.id)}" class="${v.id === ouvert ? 'actif' : ''}" ${v.id === ouvert ? 'aria-current="page"' : ''}>${e(v.nom) || '<em>Sans nom</em>'}</a>`;
+  const lien = (v) => `<a href="#inv=${e(v.id)}" class="vehicule${v.id === ouvert ? ' actif' : ''}" ${v.id === ouvert ? 'aria-current="page"' : ''}>
+    ${vignetteDe(v) ? `<img class="mini" data-photo="${e(vignetteDe(v))}" alt="">` : `<span class="mini sans" aria-hidden="true">${v.lieu ? '✚' : '🚑'}</span>`}<span class="nom">${e(v.nom) || '<em>Sans nom</em>'}</span></a>`;
   const vecteurs = arbre.vecteurs(prefs.centre);
   const lieux = arbre.lieux(prefs.centre);
   return `<section class="menu-section liens-menu">
@@ -1974,7 +2474,7 @@ function majMenu() {
   bouton.hidden = hors;
   if (hors) menuOuvert = false;
   bouton.setAttribute('aria-expanded', String(menuOuvert));
-  if (menuOuvert) menu.innerHTML = contenuMenu();
+  if (menuOuvert) { menu.innerHTML = contenuMenu(); afficherPhotos(); }
   menu.hidden = !menuOuvert;
   document.getElementById('voile').hidden = !menuOuvert;
   document.body.classList.toggle('menu-ouvert', menuOuvert);
@@ -2152,44 +2652,93 @@ function badgePer(b) {
   return classe ? `<span class="gom-per ${classe}" title="${titre}" aria-label="${titre}">${texte}</span>` : '';
 }
 
+/** Vue affichée : celle choisie (flèche, onglet), sinon la première qui a une photo. */
+function vueCourante(c) {
+  const vues = vuesDe(c);
+  if (vueActive.has(c.id)) { const v = vues.find((x) => x.cle === vueActive.get(c.id)); if (v) return v; }
+  return vues.find((v) => v.photo) || vues[0];
+}
+
+/** Vignette d'un contenant (menu, cartes) : la sienne, sinon la photo de sa première vue. */
+const vignetteDe = (c) => c.vignette || vuesDe(c).map((v) => v.photo).find(Boolean) || '';
+
 function blocPhoto(c, cx) {
-  if (!c.photo) return '';
-  const points = (c.points || []).filter((p) => arbre.contenant(p.cible));
-  return `<figure class="photo${gestion ? ' edition' : ''}" id="photo">
-    <img data-photo="${e(c.photo)}" alt="Photo : ${e(c.nom)}">
+  const vues = vuesDe(c);
+  const vc = vueCourante(c);
+  if (!vues.some((v) => v.photo) && !gestion) return '';
+  const points = vc.points.filter((p) => arbre.contenant(p.cible));
+  const fleches = vc.fleches.filter((f) => gestion || vues.some((v) => v.cle === f.vers));
+  const onglets = gestion ? `<div class="onglets-vues" role="tablist" aria-label="Vues">
+    ${vues.map((v) => `<button type="button" role="tab" class="onglet-vue" data-act="vue-choix" data-vue="${e(v.cle)}" aria-selected="${v.cle === vc.cle}">${e(v.nom)}${v.photo ? '' : ' (sans photo)'}</button>`).join('')}
+    <button type="button" class="onglet-vue ajout-vue" data-act="vue-ajout">＋ Vue</button></div>` : '';
+  if (!vc.photo) return `${onglets}<p class="aide">${gestion ? 'Pas encore de photo sur cette vue : ajoutez-en une ci-dessous.' : ''}</p>`;
+  return `${onglets}<figure class="photo${gestion ? ' edition' : ''}" id="photo">
+    <img data-photo="${e(vc.photo)}" alt="Photo : ${e(c.nom)}${vues.length > 1 ? `, ${e(vc.nom)}` : ''}">
     ${points.map((p) => {
     const cible = arbre.contenant(p.cible);
     const b = arbre.dansUnModele(cible.id) ? null : bilan(arbre, cible.id, cx);
-    return `<a class="gommette ${b ? b.classe : 'type'}${gestion && gommetteChoisie === p.cible ? ' choisie' : ''}" href="#inv=${p.cible}" data-gommette="${p.cible}"
+    return `<a class="gommette ${b ? b.classe : 'type'}${gestion && aPoser === `g:${p.cible}` ? ' choisie' : ''}" href="#inv=${p.cible}" data-gommette="${p.cible}"
       style="left:${(p.x * 100).toFixed(2)}%;top:${(p.y * 100).toFixed(2)}%" title="${e(cible.nom)}" aria-label="${e(cible.nom)}">${e(p.texte || '')}${voitPer() ? badgePer(b) : ''}</a>`;
   }).join('')}
+    ${fleches.map((f) => {
+    const dest = vues.find((v) => v.cle === f.vers);
+    return `<button type="button" class="fleche${gestion && aPoser === `f:${f.vers}` ? ' choisie' : ''}${dest ? '' : ' orpheline'}" data-fleche="${e(f.vers)}"
+      style="left:${(f.x * 100).toFixed(2)}%;top:${(f.y * 100).toFixed(2)}%;--a:${f.angle || 0}deg"
+      aria-label="${dest ? `Aller à la vue « ${e(dest.nom)} »` : 'Flèche sans vue de destination'}" title="${dest ? e(dest.nom) : 'Vue supprimée'}"><span aria-hidden="true">➜</span></button>`;
+  }).join('')}
   </figure>
-  ${points.length && !gestion ? '<p class="aide">Touchez une gommette pour ouvrir ce qu\'elle désigne.</p>' : ''}`;
+  ${(points.length || fleches.length) && !gestion ? `<p class="aide">${[points.length ? 'Touchez une gommette pour ouvrir ce qu\'elle désigne' : '', fleches.length ? 'une flèche pour changer de vue' : ''].filter(Boolean).join(', ').replace(/^./, (x) => x.toUpperCase())}.</p>` : ''}`;
 }
 
 function outilsPhoto(c) {
   const enfants = arbre.enfants(c.id);
-  if (c.photo && enfants.length && !enfants.some((x) => x.id === gommetteChoisie)) {
-    gommetteChoisie = (enfants.find((x) => !(c.points || []).some((p) => p.cible === x.id)) || enfants[0]).id;
+  const vues = vuesDe(c);
+  const vc = vueCourante(c);
+  const autres = vues.filter((v) => v.cle !== vc.cle);
+  const choix = [...enfants.map((x) => `g:${x.id}`), ...autres.map((v) => `f:${v.cle}`)];
+  if (vc.photo && choix.length && !choix.includes(aPoser)) {
+    aPoser = (enfants.find((x) => !vc.points.some((p) => p.cible === x.id)) ? `g:${enfants.find((x) => !vc.points.some((p) => p.cible === x.id)).id}` : choix[0]);
   }
-  const point = (c.points || []).find((p) => p.cible === gommetteChoisie);
+  const point = aPoser.startsWith('g:') ? vc.points.find((p) => p.cible === aPoser.slice(2)) : null;
+  const fleche = aPoser.startsWith('f:') ? vc.fleches.find((f) => f.vers === aPoser.slice(2)) : null;
+  const pose = (ok) => (ok ? ' (posée)' : '');
   return `<section class="panneau gestion">
-    <h2>Photo</h2>
+    <h2>Photo${vues.length > 1 ? ` · ${e(vc.nom)}` : ''}</h2>
+    ${avecBibliotheque() ? '' : `<p class="aide">Bibliothèque « Photos » : ${avecServeur() ? 'réservée aux administrateurs.' : 'disponible seulement quand l\'appli est reliée au serveur (adresse Apps Script, ou URL_API renseignée pour GitHub Pages).'}</p>`}
+    ${vues.length > 1 ? `<label>Nom de la vue <input data-act="vue-nom" maxlength="40" value="${e(vc.nom)}" placeholder="ex. Côté gauche, tiroir ouvert"></label>` : ''}
     <div class="actions">
-      <label class="bouton">${c.photo ? 'Changer la photo' : 'Prendre une photo'}<input type="file" accept="image/*" capture="environment" data-act="photo" hidden></label>
-      ${c.photo ? `<button type="button" class="bouton danger" data-act="photo-suppr">${confirmer === `photo-${c.id}` ? 'Confirmer : retirer la photo' : 'Retirer la photo'}</button>` : ''}
+      <label class="bouton">${vc.photo ? 'Changer la photo' : 'Prendre une photo'}<input type="file" accept="image/*" capture="environment" data-act="photo" hidden></label>
+      <button type="button" class="bouton" data-act="biblio-photo" ${avecBibliotheque() ? '' : 'disabled'}>Choisir dans la bibliothèque</button>
+      ${vc.photo ? `<button type="button" class="bouton danger" data-act="photo-suppr">${confirmer === `photo-${c.id}` ? 'Confirmer : retirer la photo' : 'Retirer la photo'}</button>` : ''}
+      ${vc.cle ? `<button type="button" class="bouton danger" data-act="vue-suppr">${confirmer === `vue-${c.id}` ? 'Confirmer : supprimer la vue' : 'Supprimer cette vue'}</button>` : ''}
     </div>
-    ${c.photo && enfants.length ? `<label>Gommette à poser <select data-act="gom-choix">${enfants.map((x) => `<option value="${x.id}" ${x.id === gommetteChoisie ? 'selected' : ''}>${e(x.nom)}${(c.points || []).some((p) => p.cible === x.id) ? ' (posée)' : ''}</option>`).join('')}</select></label>
-      <p class="aide">Touchez la photo à l'endroit du contenant choisi pour poser ou déplacer sa gommette.</p>
+    ${vc.photo && choix.length ? `<label>À poser sur la photo <select data-act="pose-choix">
+      ${enfants.length ? `<optgroup label="Gommettes">${enfants.map((x) => `<option value="g:${x.id}" ${aPoser === `g:${x.id}` ? 'selected' : ''}>${e(x.nom)}${pose(vc.points.some((p) => p.cible === x.id))}</option>`).join('')}</optgroup>` : ''}
+      ${autres.length ? `<optgroup label="Flèches vers une autre vue">${autres.map((v) => `<option value="f:${e(v.cle)}" ${aPoser === `f:${v.cle}` ? 'selected' : ''}>➜ ${e(v.nom)}${pose(vc.fleches.some((f) => f.vers === v.cle))}</option>`).join('')}</optgroup>` : ''}
+    </select></label>
+      <p class="aide">Touchez la photo pour poser ou déplacer ${aPoser.startsWith('f:') ? 'la flèche' : 'la gommette'} choisie.${vues.length < 2 ? ' Ajoutez une vue (« ＋ Vue ») pour un autre angle ou un tiroir ouvert, puis reliez les vues par des flèches.' : ''}</p>
       ${point ? `<div class="ajout"><label>Texte sur la gommette (4 caractères) <input data-act="gom-texte" maxlength="4" value="${e(point.texte || '')}"></label>
-        <button type="button" class="bouton danger" data-act="gom-suppr">Retirer la gommette</button></div>` : ''}`
-    : c.photo ? '<p class="aide">Ajoutez des sous-contenants pour pouvoir poser des gommettes sur la photo.</p>' : ''}
-  </section>`;
+        <button type="button" class="bouton danger" data-act="gom-suppr">Retirer la gommette</button></div>` : ''}
+      ${fleche ? `<div class="actions"><button type="button" class="bouton" data-act="fleche-tourner" data-sens="-1" aria-label="Tourner la flèche vers la gauche">↺ Tourner</button>
+        <button type="button" class="bouton" data-act="fleche-tourner" data-sens="1" aria-label="Tourner la flèche vers la droite">↻ Tourner</button>
+        <button type="button" class="bouton danger" data-act="fleche-suppr">Retirer la flèche</button></div>` : ''}`
+    : vc.photo ? '<p class="aide">Ajoutez des sous-contenants ou une autre vue pour poser des gommettes ou des flèches sur la photo.</p>' : ''}
+  </section>
+  ${!c.parent ? `<section class="panneau gestion">
+    <h2>Vignette</h2>
+    <p class="aide">Petite image du ${c.lieu ? 'lieu' : 'véhicule'} dans le menu et à l'accueil.${c.vignette ? '' : ' Sans vignette, la photo de la première vue est utilisée.'}</p>
+    ${c.vignette ? `<img class="vignette-apercu" data-photo="${e(c.vignette)}" alt="">` : ''}
+    <div class="actions">
+      <label class="bouton">${c.vignette ? 'Changer la vignette' : 'Ajouter une vignette'}<input type="file" accept="image/*" data-act="vignette" hidden></label>
+      <button type="button" class="bouton" data-act="biblio-vignette" ${avecBibliotheque() ? '' : 'disabled'}>Bibliothèque</button>
+      ${c.vignette ? '<button type="button" class="bouton danger" data-act="vignette-suppr">Retirer la vignette</button>' : ''}
+    </div>
+  </section>` : ''}`;
 }
 
 /** Remplit les images après le rendu (IndexedDB est asynchrone). */
 function afficherPhotos() {
-  zone.querySelectorAll('img[data-photo]').forEach((img) => {
+  document.querySelectorAll('#zone img[data-photo], #menu img[data-photo]').forEach((img) => {
     const id = img.dataset.photo;
     const v = Photos.enMemoire(id);
     if (v) { img.src = v; return; }
@@ -2198,34 +2747,60 @@ function afficherPhotos() {
   });
 }
 
-async function prendrePhoto(c, fichier) {
-  if (!fichier) return;
+/** Bibliothèque de photos (dossier Drive « Photos ») : avec le serveur, pour les administrateurs. */
+const avecBibliotheque = () => avecServeur() && Boolean(session && session.moi.admin);
+
+/**
+ * `ou` : 'vue' (photo de la vue affichée) ou 'vignette'. `source` : fichier pris ou choisi sur l'appareil,
+ * ou 'bibliotheque'. La photo passe toujours par l'écran de recadrage et de redressement (Louis, 2026-12-20).
+ */
+async function prendrePhoto(c, source, ou = 'vue') {
+  if (!source) return;
   try {
-    const donnees = await reduire(fichier);
+    const reglages = ou === 'vignette' ? { cote: 480, qualite: 0.72, titre: 'Recadrer la vignette' } : { cote: 1280, qualite: 0.72 };
+    const cle = vueCourante(c).cle;
+    const donnees = source === 'bibliotheque' ? await choisirDansBibliotheque(reglages) : await recadrerPhoto(source, reglages);
+    if (!donnees) return; // annulé
+    c = structure.contenants[c.id] || c; // une synchronisation a pu remplacer la structure pendant le recadrage
     const id = `local-${nouvelId()}${nouvelId()}`;
     await Photos.ecrire(id, donnees);
-    c.photo = id;
+    if (ou === 'vignette') c.vignette = id; else majVue(c, cle, { photo: id });
     enregistrer(c);
     avis = { texte: avecServeur() ? 'Photo enregistrée. Elle sera envoyée avec la prochaine synchronisation.' : 'Photo enregistrée sur cet appareil.', type: 'ok' };
   } catch (err) { avis = { texte: `Photo impossible : ${err.message}`, type: 'erreur' }; }
   rendre({ garder: true });
 }
 
-/** Gestion : toucher une gommette la choisit, toucher la photo pose la gommette choisie. */
+/**
+ * Hors gestion : une flèche change de vue. En gestion : toucher une gommette ou une flèche la choisit,
+ * toucher la photo pose (ou déplace) ce qui est choisi.
+ */
 function clicPhoto(ev) {
-  if (!gestion) return false;
   const c = contenantCourant();
   const fig = ev.target.closest('figure.photo');
   if (!c || !fig) return false;
+  const fl = ev.target.closest('[data-fleche]');
+  if (!gestion) {
+    if (!fl) return false;
+    vueActive.set(c.id, fl.dataset.fleche); rendre({ garder: true }); return true;
+  }
   ev.preventDefault();
   const g = ev.target.closest('[data-gommette]');
-  if (g) { gommetteChoisie = g.dataset.gommette; rendre({ garder: true }); return true; }
-  if (!gommetteChoisie || !arbre.contenant(gommetteChoisie)) return true;
+  if (g) { aPoser = `g:${g.dataset.gommette}`; rendre({ garder: true }); return true; }
+  if (fl) { aPoser = `f:${fl.dataset.fleche}`; rendre({ garder: true }); return true; }
+  const vc = vueCourante(c);
   const r = fig.querySelector('img').getBoundingClientRect();
   const x = (ev.clientX - r.left) / r.width; const y = (ev.clientY - r.top) / r.height;
   if (x < 0 || x > 1 || y < 0 || y > 1) return true;
-  const ancien = (c.points || []).find((p) => p.cible === gommetteChoisie);
-  c.points = [...(c.points || []).filter((p) => p.cible !== gommetteChoisie), { cible: gommetteChoisie, x, y, ...(ancien && ancien.texte ? { texte: ancien.texte } : {}) }];
+  if (aPoser.startsWith('g:') && arbre.contenant(aPoser.slice(2))) {
+    const cible = aPoser.slice(2);
+    const ancien = vc.points.find((p) => p.cible === cible);
+    majVue(c, vc.cle, { points: [...vc.points.filter((p) => p.cible !== cible), { cible, x, y, ...(ancien && ancien.texte ? { texte: ancien.texte } : {}) }] });
+  } else if (aPoser.startsWith('f:') && vuesDe(c).some((v) => v.cle === aPoser.slice(2) && v.cle !== vc.cle)) {
+    const vers = aPoser.slice(2);
+    const ancien = vc.fleches.find((f) => f.vers === vers);
+    majVue(c, vc.cle, { fleches: [...vc.fleches.filter((f) => f.vers !== vers), { vers, x, y, ...(ancien && ancien.angle ? { angle: ancien.angle } : {}) }] });
+  } else return true;
   enregistrer(c);
   return true;
 }
@@ -2803,9 +3378,27 @@ function surClic(ev) {
   }
   if (act === 'photo-suppr') {
     if (confirmer !== `photo-${c.id}`) { confirmer = `photo-${c.id}`; rendre({ garder: true }); return; }
-    confirmer = ''; delete c.photo; c.points = []; enregistrer(c); return;
+    confirmer = ''; majVue(c, vueCourante(c).cle, { photo: '', points: [], fleches: [] }); enregistrer(c); return;
   }
-  if (act === 'gom-suppr') { c.points = (c.points || []).filter((p) => p.cible !== gommetteChoisie); enregistrer(c); return; }
+  if (act === 'vue-choix') { vueActive.set(c.id, cible.dataset.vue); aPoser = ''; confirmer = ''; rendre({ garder: true }); return; }
+  if (act === 'vue-ajout') {
+    const v = { id: nouvelId(), nom: `Vue ${vuesDe(c).length + 1}`, points: [], fleches: [] };
+    c.vues = [...(c.vues || []), v]; vueActive.set(c.id, v.id); aPoser = ''; enregistrer(c); return;
+  }
+  if (act === 'vue-suppr') {
+    if (confirmer !== `vue-${c.id}`) { confirmer = `vue-${c.id}`; rendre({ garder: true }); return; }
+    confirmer = ''; supprimerVue(c, vueCourante(c).cle); vueActive.delete(c.id); enregistrer(c); return;
+  }
+  if (act === 'vignette-suppr') { delete c.vignette; enregistrer(c); return; }
+  if (act === 'biblio-photo') { prendrePhoto(c, 'bibliotheque'); return; }
+  if (act === 'biblio-vignette') { prendrePhoto(c, 'bibliotheque', 'vignette'); return; }
+  if (act === 'gom-suppr') { const vc = vueCourante(c); majVue(c, vc.cle, { points: vc.points.filter((p) => `g:${p.cible}` !== aPoser) }); enregistrer(c); return; }
+  if (act === 'fleche-suppr') { const vc = vueCourante(c); majVue(c, vc.cle, { fleches: vc.fleches.filter((f) => `f:${f.vers}` !== aPoser) }); enregistrer(c); return; }
+  if (act === 'fleche-tourner') {
+    const vc = vueCourante(c); const sens = Number(cible.dataset.sens);
+    majVue(c, vc.cle, { fleches: vc.fleches.map((f) => (`f:${f.vers}` === aPoser ? { ...f, angle: ((((f.angle || 0) + sens * 45) % 360) + 360) % 360 } : f)) });
+    enregistrer(c); return;
+  }
   if (act === 'c-monter') return changerOrdre(c, -1);
   if (act === 'c-descendre') return changerOrdre(c, 1);
   if (act === 'c-suppr') {
@@ -2856,10 +3449,12 @@ function surChangement(ev) {
   }
   const c = contenantCourant();
   if (!c) return;
-  if (act === 'photo') { prendrePhoto(c, t.files[0]); return; }
-  if (act === 'gom-choix') { gommetteChoisie = t.value; rendre({ garder: true }); return; }
+  if (act === 'photo') { const f = t.files[0]; t.value = ''; prendrePhoto(c, f); return; }
+  if (act === 'vignette') { const f = t.files[0]; t.value = ''; prendrePhoto(c, f, 'vignette'); return; }
+  if (act === 'pose-choix') { aPoser = t.value; rendre({ garder: true }); return; }
+  if (act === 'vue-nom') { majVue(c, vueCourante(c).cle, { nom: t.value.trim().slice(0, 40) }); enregistrer(c); return; }
   if (act === 'gom-texte') {
-    const p = (c.points || []).find((x) => x.cible === gommetteChoisie);
+    const p = vueCourante(c).points.find((x) => `g:${x.cible}` === aPoser);
     if (p) { if (t.value.trim()) p.texte = t.value.trim().slice(0, 4); else delete p.texte; enregistrer(c); }
     return;
   }

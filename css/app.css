@@ -235,6 +235,26 @@ main { flex: 1; width: 100%; max-width: 860px; margin: 0 auto; padding: 16px; ou
 .gommette.vide { background: #757575; }
 .gommette.type { background: #7e57c2; }
 .gommette.choisie { outline: 4px solid #ffeb3b; outline-offset: 2px; }
+/* Flèches vers une autre vue (comme MySMUR) : rond transparent, flèche orientée */
+.fleche {
+  position: absolute; transform: translate(-50%, -50%); z-index: 2; width: 54px; height: 54px; border-radius: 50%; padding: 0; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; line-height: 1;
+  background: rgba(255,255,255,.28); border: 2.5px solid rgba(255,255,255,.9); box-shadow: 0 1px 6px rgba(0,0,0,.35);
+  -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px);
+}
+.fleche span { display: block; font-size: 1.9rem; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.7); transform: rotate(var(--a, 0deg)); }
+.fleche:hover, .fleche:focus-visible { background: rgba(255,255,255,.45); }
+.fleche.choisie { border-color: #ffeb3b; box-shadow: 0 0 0 4px rgba(255,235,59,.5); }
+.fleche.orpheline { border-style: dashed; opacity: .6; }
+.onglets-vues { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+.onglet-vue { font: inherit; font-size: .9rem; padding: 6px 12px; min-height: 36px; border-radius: 999px; border: 1px solid var(--bord); background: var(--surface); color: var(--texte); cursor: pointer; }
+.onglet-vue[aria-selected="true"] { background: var(--bleu); border-color: var(--bleu); color: #fff; }
+.onglet-vue.ajout-vue { border-style: dashed; color: var(--bleu); }
+.vignette-apercu { display: block; width: 160px; height: 100px; object-fit: cover; border-radius: 10px; margin: 6px 0; background: var(--gris-clair); }
+.liens-menu a.vehicule { justify-content: flex-start; gap: 12px; }
+.mini { flex: none; width: 48px; height: 36px; border-radius: 8px; object-fit: cover; background: var(--gris-clair); }
+.mini.sans { display: inline-flex; align-items: center; justify-content: center; font-size: 1.1rem; color: var(--doux); }
+.vehicule .nom { min-width: 0; overflow-wrap: anywhere; }
 .gom-per { position: absolute; top: -8px; right: -8px; min-width: 20px; height: 20px; border-radius: 10px; font-size: .75rem;
   display: flex; align-items: center; justify-content: center; border: 2px solid #fff; color: #fff; padding: 0 3px; }
 .gom-per.perime { background: #c62828; }
@@ -274,3 +294,31 @@ ul.comptes .actions { margin-top: 4px; }
 .lots .per-date { font-size: .8rem; }
 .apercu { margin-top: 10px; }
 @media print { .produit { break-inside: avoid; } .produit .lots { display: table; } }
+/* Recadrage et bibliothèque de photos (écrans pleins) */
+body.sans-defilement { overflow: hidden; }
+.recadrage, .bibliotheque { position: fixed; inset: 0; z-index: 20; display: flex; flex-direction: column; background: #0d0d0f; color: #f2f2f4;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.recadrage { z-index: 21; }
+.bibliotheque { background: var(--fond); color: var(--texte); }
+.recadrage-haut { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; }
+.recadrage-haut strong { flex: 1; text-align: center; font-size: 1rem; }
+.recadrage .recadrage-haut .bouton:not(.principal) { background: transparent; color: #fff; border-color: rgba(255,255,255,.6); }
+.recadrage-scene { flex: 1; min-height: 0; position: relative; }
+.recadrage-scene canvas { position: absolute; inset: 0; touch-action: none; display: block; }
+.recadrage-bas { flex: none; padding: 8px 16px 14px; display: flex; flex-direction: column; gap: 8px; }
+.recadrage-redresser { display: grid; grid-template-columns: auto auto; justify-content: space-between; gap: 4px 10px; font-size: .95rem; }
+.recadrage-redresser output { font-variant-numeric: tabular-nums; }
+.recadrage-redresser input { grid-column: 1 / -1; width: 100%; min-height: 36px; accent-color: #fff; }
+.recadrage-bas .actions { justify-content: center; }
+.recadrage-bas .bouton { background: transparent; color: #fff; border-color: rgba(255,255,255,.6); }
+.bibliotheque-corps { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 16px 24px; display: flex; flex-direction: column; gap: 12px; }
+.bibliotheque .fil { font-size: .95rem; }
+.bibliotheque .lien { background: none; border: 0; padding: 0; font: inherit; color: var(--bleu); text-decoration: underline; cursor: pointer; }
+.bibliotheque-dossiers { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.bibliotheque .dossier { min-height: 52px; display: flex; align-items: center; gap: 8px; padding: 8px 12px; text-align: left; font: inherit; font-weight: 600;
+  background: var(--surface); color: var(--texte); border: 1px solid var(--bord); border-radius: var(--rayon); cursor: pointer; }
+.bibliotheque-grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 6px; }
+.vignette-biblio { aspect-ratio: 1; padding: 0; border: 0; border-radius: 8px; overflow: hidden; background: var(--gris-clair); cursor: pointer; }
+.vignette-biblio img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.vignette-biblio .sans-apercu { display: block; padding: 6px; font-size: .75rem; color: var(--doux); word-break: break-all; }
+.vignette-biblio:focus-visible { outline: 3px solid var(--bleu); outline-offset: 2px; }

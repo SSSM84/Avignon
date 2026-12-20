@@ -24,6 +24,8 @@ Au premier lancement, des **données de démonstration fictives** sont chargées
 | `js/app.js` | interface : accueil, `#inv=<id>`, liste à cocher, gestion, péremptions, historique, réglages | `valider`, `brouillon`, navigation par l'URL |
 | `js/types.js` | inventaires types (tronc commun) et exemplaires : copie, répercussion à trois voies, adaptations locales conservées, « Revenir au type », types imbriqués | `instantane`, `personnalisations`, `copierDepuisModele`, `fusionnerArticles`, `repercuter`, `repercuterEnChaine` |
 | `js/photos.js` | photos des contenants : réduction (1280 px, JPEG), IndexedDB, identifiant `local-…` jusqu'à l'envoi sur Drive | `Photos`, `prechargerPhotos` |
+| `js/recadrage.js` | écran de recadrage et de redressement (quarts de tour, -45° à +45°, cadre toujours dans la photo) | `recadrerPhoto` |
+| `js/bibliotheque.js` | bibliothèque de photos : dossier Drive « Photos » et ses sous-dossiers, aperçus (administrateurs) | `choisirDansBibliotheque` |
 | `js/synchro.js` | envoi des photos, puis de la file d'attente, puis relecture du serveur Apps Script | `pousser`, `tirer` |
 | `js/demo.js` | données fictives (sac ISP type, deux exemplaires dont un adapté à Carpentras) | — |
 | `sw.js`, `manifest.webmanifest` | hors ligne et installation | même règle de cache |
@@ -33,7 +35,7 @@ Au premier lancement, des **données de démonstration fictives** sont chargées
 
 **Inventaires types** : un type (ex. « Sac ISP (type) ») est commun à tous les centres. Chaque sac réel en est un exemplaire. Quand on modifie le type puis « Répercuter », ce qui n'a pas été touché dans un exemplaire suit le type ; ce qui a été adapté localement (quantité, article en plus, poche retirée ou renommée) est conservé. Pas de question posée en cas de conflit : l'adaptation locale gagne toujours. « Revenir au type » efface les adaptations d'un contenant.
 
-**Photos et gommettes** : chaque contenant peut avoir une photo. En mode « Modifier », on choisit un sous-contenant puis on touche la photo pour y poser sa gommette. La couleur de la gommette suit l'avancement, et un badge signale une péremption dépassée, proche ou à saisir. Une photo de type se répercute sur ses exemplaires comme le reste.
+**Photos et gommettes** : chaque contenant peut avoir une photo. En mode « Modifier », on choisit un sous-contenant puis on touche la photo pour y poser sa gommette. La couleur de la gommette suit l'avancement, et un badge signale une péremption dépassée, proche ou à saisir. Une photo de type se répercute sur ses exemplaires comme le reste. Toute photo ajoutée (prise, choisie sur l'appareil ou dans la bibliothèque « Photos » du Drive) passe par l'écran de recadrage et de redressement.
 
 **Pharmacie et réserves** : une racine de l'arbre marquée « lieu » (Nature : Pharmacie, réserve, local) apparaît à part sur l'accueil. L'écran Péremptions se filtre par vecteurs, pharmacie et réserves, ou contenants mobiles ; l'écran « Contenants mobiles » liste les sacs et ampouliers où qu'ils soient.
 

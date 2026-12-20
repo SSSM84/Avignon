@@ -70,6 +70,13 @@ export const sigArticle = (a) => (a.separateur ? { separateur: true, nom: a.nom 
 /** Gommette réduite à ce qui se répercute. */
 const sigPoint = (p) => ({ cible: p.cible, x: p.x, y: p.y, ...(p.texte ? { texte: p.texte } : {}) });
 
+/** Vues supplémentaires et flèches réduites à ce qui se répercute (`cible` : traduit les cibles des gommettes). */
+const sigVues = (c, cible = (x) => x) => ({
+  nomVue: c.nomVue || '', fleches: (c.fleches || []).map((f) => ({ ...f })),
+  vues: (c.vues || []).map((v) => ({ id: v.id, nom: v.nom, photo: v.photo || '', points: (v.points || []).map((p) => sigPoint({ ...p, cible: cible(p.cible) })), fleches: (v.fleches || []).map((f) => ({ ...f })) })),
+});
+const SANS_VUES = { nomVue: '', fleches: [], vues: [] };
+
 /** Gommettes du type traduites vers les sous-contenants de l'exemplaire (celles dont la cible manque sont retirées). */
 function traduirePoints(t, points, e) {
   return (points || []).map((p) => {
@@ -82,7 +89,7 @@ function traduirePoints(t, points, e) {
 export function instantane(t, m) {
   return {
     nom: m.nom, ordre: m.ordre, categorie: m.categorie, scellable: m.scellable === true,
-    photo: m.photo || '', points: (m.points || []).map(sigPoint),
+    photo: m.photo || '', points: (m.points || []).map(sigPoint), vues: sigVues(m),
     articles: m.articles.map((a) => ({ id: a.id, ...sigArticle(a) })),
     enfants: enfantsDe(t, m.id).map((x) => x.id),
   };
@@ -94,13 +101,14 @@ export function vueExemplaire(t, e) {
     nom: e.nom, ordre: e.ordre, categorie: e.categorie, scellable: e.scellable === true,
     photo: e.photo || '',
     points: (e.points || []).map((p) => sigPoint({ ...p, cible: (vivant(t, p.cible) || {}).source || p.cible })),
+    vues: sigVues(e, (id) => (vivant(t, id) || {}).source || id),
     articles: e.articles.map((a) => ({ id: a.id, ...sigArticle(a) })),
     // Un exemplaire d'un autre type rangé ici à la main n'est pas une copie d'un enfant du type.
     enfants: enfantsDe(t, e.id).filter((x) => !(vivant(t, x.source) || {}).modele).map((x) => x.source).filter(Boolean),
   };
 }
 
-export const LIBELLES = { nom: 'nom', ordre: 'place', categorie: 'type de contenant', scellable: 'scellé', photo: 'photo', points: 'gommettes', articles: 'liste d\'articles', enfants: 'sous-contenants' };
+export const LIBELLES = { nom: 'nom', ordre: 'place', categorie: 'type de contenant', scellable: 'scellé', photo: 'photo', points: 'gommettes', vues: 'autres vues', articles: 'liste d\'articles', enfants: 'sous-contenants' };
 
 /** Champs adaptés localement (différents de l'état du type à la dernière répercussion). */
 export function personnalisations(t, e) {
@@ -109,7 +117,7 @@ export function personnalisations(t, e) {
   const racine = !vivant(t, e.parent) || !vivant(t, e.parent).source;
   return Object.keys(LIBELLES).filter((k) => !(racine && (k === 'nom' || k === 'ordre')))
     // Base d'avant la v0.4 : pas de photo ni de gommettes gardées, l'exemplaire n'en avait pas non plus.
-    .filter((k) => !egal(v[k], e.base[k] !== undefined ? e.base[k] : ({ photo: '', points: [] })[k]));
+    .filter((k) => !egal(v[k], e.base[k] !== undefined ? e.base[k] : ({ photo: '', points: [], vues: SANS_VUES })[k]));
 }
 export const toutPersonnalise = (t, e) => personnalisations(t, e).length > 0 || enfantsDe(t, e.id).some((f) => toutPersonnalise(t, f));
 
@@ -117,8 +125,15 @@ export const toutPersonnalise = (t, e) => personnalisations(t, e).length > 0 || 
 export function enRetard(t, e) {
   const m = vivant(t, e.source);
   if (!m || !e.base) return false;
-  if (!egal(instantane(t, m), e.base)) return true;
+  if (!egal(instantane(t, m), { vues: SANS_VUES, ...e.base })) return true; // base d'avant la v0.8 : sans vues
   return enfantsDe(t, e.id).some((f) => f.source && vivant(t, f.source) && !vivant(t, f.source).modele && enRetard(t, f));
+}
+
+/** Vues du type copiées sur l'exemplaire (mêmes clés de vue, gommettes traduites vers ses sous-contenants). */
+function copierVues(t, m, e) {
+  if (m.nomVue) e.nomVue = m.nomVue; else delete e.nomVue;
+  if ((m.fleches || []).length) e.fleches = copie(m.fleches); else delete e.fleches;
+  if ((m.vues || []).length) e.vues = m.vues.map((v) => ({ ...copie(v), points: traduirePoints(t, v.points, e) })); else delete e.vues;
 }
 
 /** Copie d'un contenant du type (et de tout ce qu'il contient) dans un exemplaire. */
@@ -128,6 +143,7 @@ export function copierDepuisModele(t, m, parent, ordre) {
   t[c.id] = c;
   enfantsDe(t, m.id).forEach((f) => copierDepuisModele(t, f, c.id, f.ordre));
   c.points = traduirePoints(t, m.points, c);
+  copierVues(t, m, c);
   return c;
 }
 
@@ -204,6 +220,9 @@ export function repercuter(t, e, m, forcer = false, racine = false) {
   if (forcer || egal(pointsIci, pointsBase)) e.points = traduirePoints(t, m.points, e);
   else if (!egal(pointsIci, nm.points)) r.conserves += 1;
   else e.points = e.points.filter((p) => vivant(t, p.cible));
+  // Vues et flèches : même règle que les gommettes.
+  if (forcer || egal(vueExemplaire(t, e).vues, base.vues || SANS_VUES)) copierVues(t, m, e);
+  else if (!egal(vueExemplaire(t, e).vues, nm.vues)) r.conserves += 1;
   const [articles, conserves] = fusionnerArticles(e, base.articles, m, forcer);
   e.articles = articles;
   r.conserves += conserves;

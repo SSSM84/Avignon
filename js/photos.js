@@ -74,4 +74,5 @@ export function reduire(fichier, cote = 1280, qualite = 0.72) {
 }
 
 /** Identifiants des photos utilisées par la structure. */
-export const photosDe = (contenants) => Object.values(contenants).filter((c) => !c.supprime && c.photo).map((c) => c.photo);
+export const photosDe = (contenants) => Object.values(contenants).filter((c) => !c.supprime)
+  .flatMap((c) => [c.photo, c.vignette, ...(c.vues || []).map((v) => v.photo)]).filter(Boolean);

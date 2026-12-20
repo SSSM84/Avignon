@@ -5,11 +5,13 @@
 import { jour, analyserDate, afficherDate, etatPeremption } from './dates.js';
 import {
   Arbre, CATEGORIES, nouvelId, normaliser, aCocher, suiviPeremption, attendue, articleIncomplet,
-  bilan, apresValidation, alertesPeremption, datePeremption, verifEnCours,
+  bilan, apresValidation, alertesPeremption, datePeremption, verifEnCours, vuesDe, majVue, supprimerVue,
 } from './arbre.js';
 import { charger, sauver, ajouterAFile, mettreToutEnFile, exporter, importer, normaliserStructure, normaliserCentre, toutEffacer } from './stockage.js';
 import { synchroniser, avecServeur, prechargerPhotos, appelerApi, appelerConnecte, SessionRefusee } from './synchro.js';
-import { Photos, reduire, photosDe, estLocale } from './photos.js';
+import { Photos, photosDe, estLocale } from './photos.js';
+import { recadrerPhoto } from './recadrage.js';
+import { choisirDansBibliotheque } from './bibliotheque.js';
 import { donneesDemo } from './demo.js';
 import { analyserExport, produitsDe, lieuxDe, catalogue, articlesDepuisDotation } from './pharmacie.js';
 import {
@@ -17,7 +19,7 @@ import {
   exemplairesReels, racineExemplaire, LIBELLES,
 } from './types.js';
 
-export const VERSION = '0.7.0';
+export const VERSION = '0.9.0';
 const QUALITES = ['Infirmier', 'Médecin', 'Sapeur-pompier', 'Pharmacien', 'Autre'];
 
 let structure; let etat; let brouillons; let agent; let prefs; let arbre;
@@ -26,7 +28,8 @@ let demandesEnAttente = 0; // administrateurs : demandes d'accès à traiter
 let infosInscription = null; // centres et fonctions proposés dans le formulaire de demande
 let listeComptes = null; // écran Comptes (administrateurs)
 let gestion = false;
-let gommetteChoisie = ''; // sous-contenant dont on pose la gommette (gestion)
+let aPoser = ''; // gestion : « g:<sous-contenant> » (gommette) ou « f:<clé de vue> » (flèche) à poser sur la photo
+const vueActive = new Map(); // contenant → clé de la vue affichée (comme MySMUR)
 let filtrePer = 'tout'; // péremptions : tout, vecteurs, lieux, mobiles
 let confirmer = '';
 let avis = null; // { texte, type }
@@ -358,8 +361,8 @@ function carte(c, ctxC) {
   const b = bilan(arbre, c.id, ctxC);
   const pct = b.total ? Math.round((100 * b.faits) / b.total) : 0;
   const cat = CATEGORIES[c.categorie] && c.categorie !== 'primaire' ? `<span class="cat">${e(CATEGORIES[c.categorie].nom)}</span>` : '';
-  return `<a class="carte ${b.classe}${c.photo ? ' avec-photo' : ''}" href="#inv=${c.id}">
-    ${c.photo ? `<img class="vignette" data-photo="${e(c.photo)}" alt="">` : ''}
+  return `<a class="carte ${b.classe}${vignetteDe(c) ? ' avec-photo' : ''}" href="#inv=${c.id}">
+    ${vignetteDe(c) ? `<img class="vignette" data-photo="${e(vignetteDe(c))}" alt="">` : ''}
     <span class="carte-titre">${e(c.nom) || '<em>Sans nom</em>'} ${cat}</span>
     <span class="carte-etat">${texteEtat(b)}</span>
     ${b.total ? `<span class="barre"><span style="width:${pct}%"></span></span>` : ''}
@@ -510,7 +513,8 @@ function contenuMenu() {
 /** Véhicules (et lieux de stockage) rattachés à la caserne choisie (demande de Louis). */
 function blocVehiculesMenu(r) {
   const ouvert = r.ecran === 'inv' ? arbre.chemin(r.id)[0]?.id : '';
-  const lien = (v) => `<a href="#inv=${e(v.id)}" class="${v.id === ouvert ? 'actif' : ''}" ${v.id === ouvert ? 'aria-current="page"' : ''}>${e(v.nom) || '<em>Sans nom</em>'}</a>`;
+  const lien = (v) => `<a href="#inv=${e(v.id)}" class="vehicule${v.id === ouvert ? ' actif' : ''}" ${v.id === ouvert ? 'aria-current="page"' : ''}>
+    ${vignetteDe(v) ? `<img class="mini" data-photo="${e(vignetteDe(v))}" alt="">` : `<span class="mini sans" aria-hidden="true">${v.lieu ? '✚' : '🚑'}</span>`}<span class="nom">${e(v.nom) || '<em>Sans nom</em>'}</span></a>`;
   const vecteurs = arbre.vecteurs(prefs.centre);
   const lieux = arbre.lieux(prefs.centre);
   return `<section class="menu-section liens-menu">
@@ -527,7 +531,7 @@ function majMenu() {
   bouton.hidden = hors;
   if (hors) menuOuvert = false;
   bouton.setAttribute('aria-expanded', String(menuOuvert));
-  if (menuOuvert) menu.innerHTML = contenuMenu();
+  if (menuOuvert) { menu.innerHTML = contenuMenu(); afficherPhotos(); }
   menu.hidden = !menuOuvert;
   document.getElementById('voile').hidden = !menuOuvert;
   document.body.classList.toggle('menu-ouvert', menuOuvert);
@@ -705,44 +709,93 @@ function badgePer(b) {
   return classe ? `<span class="gom-per ${classe}" title="${titre}" aria-label="${titre}">${texte}</span>` : '';
 }
 
+/** Vue affichée : celle choisie (flèche, onglet), sinon la première qui a une photo. */
+function vueCourante(c) {
+  const vues = vuesDe(c);
+  if (vueActive.has(c.id)) { const v = vues.find((x) => x.cle === vueActive.get(c.id)); if (v) return v; }
+  return vues.find((v) => v.photo) || vues[0];
+}
+
+/** Vignette d'un contenant (menu, cartes) : la sienne, sinon la photo de sa première vue. */
+const vignetteDe = (c) => c.vignette || vuesDe(c).map((v) => v.photo).find(Boolean) || '';
+
 function blocPhoto(c, cx) {
-  if (!c.photo) return '';
-  const points = (c.points || []).filter((p) => arbre.contenant(p.cible));
-  return `<figure class="photo${gestion ? ' edition' : ''}" id="photo">
-    <img data-photo="${e(c.photo)}" alt="Photo : ${e(c.nom)}">
+  const vues = vuesDe(c);
+  const vc = vueCourante(c);
+  if (!vues.some((v) => v.photo) && !gestion) return '';
+  const points = vc.points.filter((p) => arbre.contenant(p.cible));
+  const fleches = vc.fleches.filter((f) => gestion || vues.some((v) => v.cle === f.vers));
+  const onglets = gestion ? `<div class="onglets-vues" role="tablist" aria-label="Vues">
+    ${vues.map((v) => `<button type="button" role="tab" class="onglet-vue" data-act="vue-choix" data-vue="${e(v.cle)}" aria-selected="${v.cle === vc.cle}">${e(v.nom)}${v.photo ? '' : ' (sans photo)'}</button>`).join('')}
+    <button type="button" class="onglet-vue ajout-vue" data-act="vue-ajout">＋ Vue</button></div>` : '';
+  if (!vc.photo) return `${onglets}<p class="aide">${gestion ? 'Pas encore de photo sur cette vue : ajoutez-en une ci-dessous.' : ''}</p>`;
+  return `${onglets}<figure class="photo${gestion ? ' edition' : ''}" id="photo">
+    <img data-photo="${e(vc.photo)}" alt="Photo : ${e(c.nom)}${vues.length > 1 ? `, ${e(vc.nom)}` : ''}">
     ${points.map((p) => {
     const cible = arbre.contenant(p.cible);
     const b = arbre.dansUnModele(cible.id) ? null : bilan(arbre, cible.id, cx);
-    return `<a class="gommette ${b ? b.classe : 'type'}${gestion && gommetteChoisie === p.cible ? ' choisie' : ''}" href="#inv=${p.cible}" data-gommette="${p.cible}"
+    return `<a class="gommette ${b ? b.classe : 'type'}${gestion && aPoser === `g:${p.cible}` ? ' choisie' : ''}" href="#inv=${p.cible}" data-gommette="${p.cible}"
       style="left:${(p.x * 100).toFixed(2)}%;top:${(p.y * 100).toFixed(2)}%" title="${e(cible.nom)}" aria-label="${e(cible.nom)}">${e(p.texte || '')}${voitPer() ? badgePer(b) : ''}</a>`;
   }).join('')}
+    ${fleches.map((f) => {
+    const dest = vues.find((v) => v.cle === f.vers);
+    return `<button type="button" class="fleche${gestion && aPoser === `f:${f.vers}` ? ' choisie' : ''}${dest ? '' : ' orpheline'}" data-fleche="${e(f.vers)}"
+      style="left:${(f.x * 100).toFixed(2)}%;top:${(f.y * 100).toFixed(2)}%;--a:${f.angle || 0}deg"
+      aria-label="${dest ? `Aller à la vue « ${e(dest.nom)} »` : 'Flèche sans vue de destination'}" title="${dest ? e(dest.nom) : 'Vue supprimée'}"><span aria-hidden="true">➜</span></button>`;
+  }).join('')}
   </figure>
-  ${points.length && !gestion ? '<p class="aide">Touchez une gommette pour ouvrir ce qu\'elle désigne.</p>' : ''}`;
+  ${(points.length || fleches.length) && !gestion ? `<p class="aide">${[points.length ? 'Touchez une gommette pour ouvrir ce qu\'elle désigne' : '', fleches.length ? 'une flèche pour changer de vue' : ''].filter(Boolean).join(', ').replace(/^./, (x) => x.toUpperCase())}.</p>` : ''}`;
 }
 
 function outilsPhoto(c) {
   const enfants = arbre.enfants(c.id);
-  if (c.photo && enfants.length && !enfants.some((x) => x.id === gommetteChoisie)) {
-    gommetteChoisie = (enfants.find((x) => !(c.points || []).some((p) => p.cible === x.id)) || enfants[0]).id;
+  const vues = vuesDe(c);
+  const vc = vueCourante(c);
+  const autres = vues.filter((v) => v.cle !== vc.cle);
+  const choix = [...enfants.map((x) => `g:${x.id}`), ...autres.map((v) => `f:${v.cle}`)];
+  if (vc.photo && choix.length && !choix.includes(aPoser)) {
+    aPoser = (enfants.find((x) => !vc.points.some((p) => p.cible === x.id)) ? `g:${enfants.find((x) => !vc.points.some((p) => p.cible === x.id)).id}` : choix[0]);
   }
-  const point = (c.points || []).find((p) => p.cible === gommetteChoisie);
+  const point = aPoser.startsWith('g:') ? vc.points.find((p) => p.cible === aPoser.slice(2)) : null;
+  const fleche = aPoser.startsWith('f:') ? vc.fleches.find((f) => f.vers === aPoser.slice(2)) : null;
+  const pose = (ok) => (ok ? ' (posée)' : '');
   return `<section class="panneau gestion">
-    <h2>Photo</h2>
+    <h2>Photo${vues.length > 1 ? ` · ${e(vc.nom)}` : ''}</h2>
+    ${avecBibliotheque() ? '' : `<p class="aide">Bibliothèque « Photos » : ${avecServeur() ? 'réservée aux administrateurs.' : 'disponible seulement quand l\'appli est reliée au serveur (adresse Apps Script, ou URL_API renseignée pour GitHub Pages).'}</p>`}
+    ${vues.length > 1 ? `<label>Nom de la vue <input data-act="vue-nom" maxlength="40" value="${e(vc.nom)}" placeholder="ex. Côté gauche, tiroir ouvert"></label>` : ''}
     <div class="actions">
-      <label class="bouton">${c.photo ? 'Changer la photo' : 'Prendre une photo'}<input type="file" accept="image/*" capture="environment" data-act="photo" hidden></label>
-      ${c.photo ? `<button type="button" class="bouton danger" data-act="photo-suppr">${confirmer === `photo-${c.id}` ? 'Confirmer : retirer la photo' : 'Retirer la photo'}</button>` : ''}
+      <label class="bouton">${vc.photo ? 'Changer la photo' : 'Prendre une photo'}<input type="file" accept="image/*" capture="environment" data-act="photo" hidden></label>
+      <button type="button" class="bouton" data-act="biblio-photo" ${avecBibliotheque() ? '' : 'disabled'}>Choisir dans la bibliothèque</button>
+      ${vc.photo ? `<button type="button" class="bouton danger" data-act="photo-suppr">${confirmer === `photo-${c.id}` ? 'Confirmer : retirer la photo' : 'Retirer la photo'}</button>` : ''}
+      ${vc.cle ? `<button type="button" class="bouton danger" data-act="vue-suppr">${confirmer === `vue-${c.id}` ? 'Confirmer : supprimer la vue' : 'Supprimer cette vue'}</button>` : ''}
     </div>
-    ${c.photo && enfants.length ? `<label>Gommette à poser <select data-act="gom-choix">${enfants.map((x) => `<option value="${x.id}" ${x.id === gommetteChoisie ? 'selected' : ''}>${e(x.nom)}${(c.points || []).some((p) => p.cible === x.id) ? ' (posée)' : ''}</option>`).join('')}</select></label>
-      <p class="aide">Touchez la photo à l'endroit du contenant choisi pour poser ou déplacer sa gommette.</p>
+    ${vc.photo && choix.length ? `<label>À poser sur la photo <select data-act="pose-choix">
+      ${enfants.length ? `<optgroup label="Gommettes">${enfants.map((x) => `<option value="g:${x.id}" ${aPoser === `g:${x.id}` ? 'selected' : ''}>${e(x.nom)}${pose(vc.points.some((p) => p.cible === x.id))}</option>`).join('')}</optgroup>` : ''}
+      ${autres.length ? `<optgroup label="Flèches vers une autre vue">${autres.map((v) => `<option value="f:${e(v.cle)}" ${aPoser === `f:${v.cle}` ? 'selected' : ''}>➜ ${e(v.nom)}${pose(vc.fleches.some((f) => f.vers === v.cle))}</option>`).join('')}</optgroup>` : ''}
+    </select></label>
+      <p class="aide">Touchez la photo pour poser ou déplacer ${aPoser.startsWith('f:') ? 'la flèche' : 'la gommette'} choisie.${vues.length < 2 ? ' Ajoutez une vue (« ＋ Vue ») pour un autre angle ou un tiroir ouvert, puis reliez les vues par des flèches.' : ''}</p>
       ${point ? `<div class="ajout"><label>Texte sur la gommette (4 caractères) <input data-act="gom-texte" maxlength="4" value="${e(point.texte || '')}"></label>
-        <button type="button" class="bouton danger" data-act="gom-suppr">Retirer la gommette</button></div>` : ''}`
-    : c.photo ? '<p class="aide">Ajoutez des sous-contenants pour pouvoir poser des gommettes sur la photo.</p>' : ''}
-  </section>`;
+        <button type="button" class="bouton danger" data-act="gom-suppr">Retirer la gommette</button></div>` : ''}
+      ${fleche ? `<div class="actions"><button type="button" class="bouton" data-act="fleche-tourner" data-sens="-1" aria-label="Tourner la flèche vers la gauche">↺ Tourner</button>
+        <button type="button" class="bouton" data-act="fleche-tourner" data-sens="1" aria-label="Tourner la flèche vers la droite">↻ Tourner</button>
+        <button type="button" class="bouton danger" data-act="fleche-suppr">Retirer la flèche</button></div>` : ''}`
+    : vc.photo ? '<p class="aide">Ajoutez des sous-contenants ou une autre vue pour poser des gommettes ou des flèches sur la photo.</p>' : ''}
+  </section>
+  ${!c.parent ? `<section class="panneau gestion">
+    <h2>Vignette</h2>
+    <p class="aide">Petite image du ${c.lieu ? 'lieu' : 'véhicule'} dans le menu et à l'accueil.${c.vignette ? '' : ' Sans vignette, la photo de la première vue est utilisée.'}</p>
+    ${c.vignette ? `<img class="vignette-apercu" data-photo="${e(c.vignette)}" alt="">` : ''}
+    <div class="actions">
+      <label class="bouton">${c.vignette ? 'Changer la vignette' : 'Ajouter une vignette'}<input type="file" accept="image/*" data-act="vignette" hidden></label>
+      <button type="button" class="bouton" data-act="biblio-vignette" ${avecBibliotheque() ? '' : 'disabled'}>Bibliothèque</button>
+      ${c.vignette ? '<button type="button" class="bouton danger" data-act="vignette-suppr">Retirer la vignette</button>' : ''}
+    </div>
+  </section>` : ''}`;
 }
 
 /** Remplit les images après le rendu (IndexedDB est asynchrone). */
 function afficherPhotos() {
-  zone.querySelectorAll('img[data-photo]').forEach((img) => {
+  document.querySelectorAll('#zone img[data-photo], #menu img[data-photo]').forEach((img) => {
     const id = img.dataset.photo;
     const v = Photos.enMemoire(id);
     if (v) { img.src = v; return; }
@@ -751,34 +804,60 @@ function afficherPhotos() {
   });
 }
 
-async function prendrePhoto(c, fichier) {
-  if (!fichier) return;
+/** Bibliothèque de photos (dossier Drive « Photos ») : avec le serveur, pour les administrateurs. */
+const avecBibliotheque = () => avecServeur() && Boolean(session && session.moi.admin);
+
+/**
+ * `ou` : 'vue' (photo de la vue affichée) ou 'vignette'. `source` : fichier pris ou choisi sur l'appareil,
+ * ou 'bibliotheque'. La photo passe toujours par l'écran de recadrage et de redressement (Louis, 2026-12-20).
+ */
+async function prendrePhoto(c, source, ou = 'vue') {
+  if (!source) return;
   try {
-    const donnees = await reduire(fichier);
+    const reglages = ou === 'vignette' ? { cote: 480, qualite: 0.72, titre: 'Recadrer la vignette' } : { cote: 1280, qualite: 0.72 };
+    const cle = vueCourante(c).cle;
+    const donnees = source === 'bibliotheque' ? await choisirDansBibliotheque(reglages) : await recadrerPhoto(source, reglages);
+    if (!donnees) return; // annulé
+    c = structure.contenants[c.id] || c; // une synchronisation a pu remplacer la structure pendant le recadrage
     const id = `local-${nouvelId()}${nouvelId()}`;
     await Photos.ecrire(id, donnees);
-    c.photo = id;
+    if (ou === 'vignette') c.vignette = id; else majVue(c, cle, { photo: id });
     enregistrer(c);
     avis = { texte: avecServeur() ? 'Photo enregistrée. Elle sera envoyée avec la prochaine synchronisation.' : 'Photo enregistrée sur cet appareil.', type: 'ok' };
   } catch (err) { avis = { texte: `Photo impossible : ${err.message}`, type: 'erreur' }; }
   rendre({ garder: true });
 }
 
-/** Gestion : toucher une gommette la choisit, toucher la photo pose la gommette choisie. */
+/**
+ * Hors gestion : une flèche change de vue. En gestion : toucher une gommette ou une flèche la choisit,
+ * toucher la photo pose (ou déplace) ce qui est choisi.
+ */
 function clicPhoto(ev) {
-  if (!gestion) return false;
   const c = contenantCourant();
   const fig = ev.target.closest('figure.photo');
   if (!c || !fig) return false;
+  const fl = ev.target.closest('[data-fleche]');
+  if (!gestion) {
+    if (!fl) return false;
+    vueActive.set(c.id, fl.dataset.fleche); rendre({ garder: true }); return true;
+  }
   ev.preventDefault();
   const g = ev.target.closest('[data-gommette]');
-  if (g) { gommetteChoisie = g.dataset.gommette; rendre({ garder: true }); return true; }
-  if (!gommetteChoisie || !arbre.contenant(gommetteChoisie)) return true;
+  if (g) { aPoser = `g:${g.dataset.gommette}`; rendre({ garder: true }); return true; }
+  if (fl) { aPoser = `f:${fl.dataset.fleche}`; rendre({ garder: true }); return true; }
+  const vc = vueCourante(c);
   const r = fig.querySelector('img').getBoundingClientRect();
   const x = (ev.clientX - r.left) / r.width; const y = (ev.clientY - r.top) / r.height;
   if (x < 0 || x > 1 || y < 0 || y > 1) return true;
-  const ancien = (c.points || []).find((p) => p.cible === gommetteChoisie);
-  c.points = [...(c.points || []).filter((p) => p.cible !== gommetteChoisie), { cible: gommetteChoisie, x, y, ...(ancien && ancien.texte ? { texte: ancien.texte } : {}) }];
+  if (aPoser.startsWith('g:') && arbre.contenant(aPoser.slice(2))) {
+    const cible = aPoser.slice(2);
+    const ancien = vc.points.find((p) => p.cible === cible);
+    majVue(c, vc.cle, { points: [...vc.points.filter((p) => p.cible !== cible), { cible, x, y, ...(ancien && ancien.texte ? { texte: ancien.texte } : {}) }] });
+  } else if (aPoser.startsWith('f:') && vuesDe(c).some((v) => v.cle === aPoser.slice(2) && v.cle !== vc.cle)) {
+    const vers = aPoser.slice(2);
+    const ancien = vc.fleches.find((f) => f.vers === vers);
+    majVue(c, vc.cle, { fleches: [...vc.fleches.filter((f) => f.vers !== vers), { vers, x, y, ...(ancien && ancien.angle ? { angle: ancien.angle } : {}) }] });
+  } else return true;
   enregistrer(c);
   return true;
 }
@@ -1356,9 +1435,27 @@ function surClic(ev) {
   }
   if (act === 'photo-suppr') {
     if (confirmer !== `photo-${c.id}`) { confirmer = `photo-${c.id}`; rendre({ garder: true }); return; }
-    confirmer = ''; delete c.photo; c.points = []; enregistrer(c); return;
+    confirmer = ''; majVue(c, vueCourante(c).cle, { photo: '', points: [], fleches: [] }); enregistrer(c); return;
   }
-  if (act === 'gom-suppr') { c.points = (c.points || []).filter((p) => p.cible !== gommetteChoisie); enregistrer(c); return; }
+  if (act === 'vue-choix') { vueActive.set(c.id, cible.dataset.vue); aPoser = ''; confirmer = ''; rendre({ garder: true }); return; }
+  if (act === 'vue-ajout') {
+    const v = { id: nouvelId(), nom: `Vue ${vuesDe(c).length + 1}`, points: [], fleches: [] };
+    c.vues = [...(c.vues || []), v]; vueActive.set(c.id, v.id); aPoser = ''; enregistrer(c); return;
+  }
+  if (act === 'vue-suppr') {
+    if (confirmer !== `vue-${c.id}`) { confirmer = `vue-${c.id}`; rendre({ garder: true }); return; }
+    confirmer = ''; supprimerVue(c, vueCourante(c).cle); vueActive.delete(c.id); enregistrer(c); return;
+  }
+  if (act === 'vignette-suppr') { delete c.vignette; enregistrer(c); return; }
+  if (act === 'biblio-photo') { prendrePhoto(c, 'bibliotheque'); return; }
+  if (act === 'biblio-vignette') { prendrePhoto(c, 'bibliotheque', 'vignette'); return; }
+  if (act === 'gom-suppr') { const vc = vueCourante(c); majVue(c, vc.cle, { points: vc.points.filter((p) => `g:${p.cible}` !== aPoser) }); enregistrer(c); return; }
+  if (act === 'fleche-suppr') { const vc = vueCourante(c); majVue(c, vc.cle, { fleches: vc.fleches.filter((f) => `f:${f.vers}` !== aPoser) }); enregistrer(c); return; }
+  if (act === 'fleche-tourner') {
+    const vc = vueCourante(c); const sens = Number(cible.dataset.sens);
+    majVue(c, vc.cle, { fleches: vc.fleches.map((f) => (`f:${f.vers}` === aPoser ? { ...f, angle: ((((f.angle || 0) + sens * 45) % 360) + 360) % 360 } : f)) });
+    enregistrer(c); return;
+  }
   if (act === 'c-monter') return changerOrdre(c, -1);
   if (act === 'c-descendre') return changerOrdre(c, 1);
   if (act === 'c-suppr') {
@@ -1409,10 +1506,12 @@ function surChangement(ev) {
   }
   const c = contenantCourant();
   if (!c) return;
-  if (act === 'photo') { prendrePhoto(c, t.files[0]); return; }
-  if (act === 'gom-choix') { gommetteChoisie = t.value; rendre({ garder: true }); return; }
+  if (act === 'photo') { const f = t.files[0]; t.value = ''; prendrePhoto(c, f); return; }
+  if (act === 'vignette') { const f = t.files[0]; t.value = ''; prendrePhoto(c, f, 'vignette'); return; }
+  if (act === 'pose-choix') { aPoser = t.value; rendre({ garder: true }); return; }
+  if (act === 'vue-nom') { majVue(c, vueCourante(c).cle, { nom: t.value.trim().slice(0, 40) }); enregistrer(c); return; }
   if (act === 'gom-texte') {
-    const p = (c.points || []).find((x) => x.cible === gommetteChoisie);
+    const p = vueCourante(c).points.find((x) => `g:${x.cible}` === aPoser);
     if (p) { if (t.value.trim()) p.texte = t.value.trim().slice(0, 4); else delete p.texte; enregistrer(c); }
     return;
   }

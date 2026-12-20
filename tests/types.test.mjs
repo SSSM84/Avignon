@@ -136,3 +136,30 @@ test('base sans photo (v0.3) : pas prise pour une adaptation', () => {
   delete sac.base.photo; delete sac.base.points;
   assert.deepEqual(personnalisations(t, sac), []);
 });
+
+test('vues et flèches : copiées et répercutées sur les exemplaires, gommettes traduites', async () => {
+  const { vuesDe, majVue, supprimerVue } = await import('../js/arbre.js');
+  const t = table();
+  const m = t.typesaca;
+  m.photo = 'local-aaaaaaaa';
+  m.vues = [{ id: 'vueouver', nom: 'Ouvert', photo: 'local-bbbbbbbb', points: [{ cible: 'typpocha', x: 0.5, y: 0.5 }], fleches: [{ vers: '', x: 0.1, y: 0.1 }] }];
+  m.fleches = [{ vers: 'vueouver', x: 0.9, y: 0.5, angle: 90 }];
+  t.typesaca = normaliser(m);
+  assert.equal(t.typesaca.fleches[0].angle, 90);
+  const e = copierDepuisModele(t, t.typesaca, 'vliavign', 0);
+  const pocheIci = enfantNomme(t, e.id, 'Poche perfusion');
+  assert.equal(vuesDe(e).length, 2);
+  assert.equal(e.vues[0].points[0].cible, pocheIci.id);
+  assert.equal(e.fleches[0].vers, 'vueouver');
+  assert.equal(enRetard(t, e), false);
+  // Le type gagne une flèche : elle passe sur l'exemplaire.
+  majVue(t.typesaca, 'vueouver', { fleches: [{ vers: '', x: 0.2, y: 0.2, angle: 180 }] });
+  assert.equal(enRetard(t, e), true);
+  repercuter(t, e, t.typesaca, false, true);
+  assert.equal(e.vues[0].fleches[0].angle, 180);
+  assert.equal(e.vues[0].points[0].cible, pocheIci.id);
+  // Supprimer une vue retire les flèches qui y menaient.
+  supprimerVue(e, 'vueouver');
+  assert.equal(e.vues, undefined);
+  assert.equal(e.fleches, undefined);
+});

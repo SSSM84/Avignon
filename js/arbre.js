@@ -43,6 +43,12 @@ export function normaliser(c) {
     // Photo (identifiant Drive, ou 'local-…' tant qu'elle n'est pas envoyée) et gommettes menant aux sous-contenants.
     ...(PHOTO.test(String(c.photo || '')) ? { photo: String(c.photo) } : {}),
     points: pointsPropres(c.points),
+    // Vues supplémentaires (autre angle, tiroir ouvert…) et flèches pour passer d'une vue à l'autre (comme MySMUR).
+    ...(c.nomVue ? { nomVue: String(c.nomVue).slice(0, 40) } : {}),
+    ...(flechesPropres(c.fleches).length ? { fleches: flechesPropres(c.fleches) } : {}),
+    ...(vuesPropres(c.vues).length ? { vues: vuesPropres(c.vues) } : {}),
+    // Vignette du véhicule (menu, accueil) ; sans elle, la photo de la vue principale en tient lieu.
+    ...(PHOTO.test(String(c.vignette || '')) ? { vignette: String(c.vignette) } : {}),
     ...(c.scellable ? { scellable: true } : {}),
     // Inventaire type (tronc commun) et exemplaires : voir types.js.
     ...(c.modele ? { modele: true } : {}),
@@ -63,6 +69,56 @@ export function pointsPropres(points) {
     cible: String(p.cible), x: arrondi(p.x), y: arrondi(p.y),
     ...(p.texte ? { texte: String(p.texte).slice(0, 4) } : {}),
   }));
+}
+
+/**
+ * Flèches posées sur une vue : rond qui mène à une autre vue du même contenant (comme MySMUR).
+ * `vers` : clé de la vue ('' = vue principale) ; `angle` : direction en degrés (0 = vers la droite, par pas de 45).
+ */
+export function flechesPropres(liste) {
+  if (!Array.isArray(liste)) return [];
+  const arrondi = (v) => Math.round(Math.min(1, Math.max(0, Number(v) || 0)) * 10000) / 10000;
+  return liste.filter((f) => f && typeof f.vers === 'string' && (f.vers === '' || ID.test(f.vers))).slice(0, 20).map((f) => {
+    const a = ((Math.round((Number(f.angle) || 0) / 45) * 45) % 360 + 360) % 360;
+    return { vers: f.vers, x: arrondi(f.x), y: arrondi(f.y), ...(a ? { angle: a } : {}) };
+  });
+}
+
+/** Vues supplémentaires d'un contenant : { id, nom, photo, points, fleches }. */
+export function vuesPropres(vues) {
+  if (!Array.isArray(vues)) return [];
+  return vues.filter((v) => v && ID.test(String(v.id))).slice(0, 12).map((v) => ({
+    id: String(v.id), nom: String(v.nom || '').slice(0, 40),
+    ...(PHOTO.test(String(v.photo || '')) ? { photo: String(v.photo) } : {}),
+    points: pointsPropres(v.points), fleches: flechesPropres(v.fleches),
+  }));
+}
+
+/** Toutes les vues d'un contenant : la principale (clé '', champs du contenant) puis les supplémentaires. */
+export function vuesDe(c) {
+  return [{ cle: '', nom: c.nomVue || 'Vue 1', photo: c.photo || '', points: c.points || [], fleches: c.fleches || [] },
+    ...(c.vues || []).map((v, i) => ({ cle: v.id, nom: v.nom || `Vue ${i + 2}`, photo: v.photo || '', points: v.points || [], fleches: v.fleches || [] }))];
+}
+
+/** Écrit dans une vue (la principale : champs du contenant). */
+export function majVue(c, cle, champs) {
+  if (!cle) {
+    if ('photo' in champs) { if (champs.photo) c.photo = champs.photo; else delete c.photo; }
+    if ('points' in champs) c.points = champs.points;
+    if ('fleches' in champs) { if (champs.fleches.length) c.fleches = champs.fleches; else delete c.fleches; }
+    if ('nom' in champs) { if (champs.nom) c.nomVue = champs.nom; else delete c.nomVue; }
+    return;
+  }
+  const v = (c.vues || []).find((x) => x.id === cle);
+  if (v) { Object.assign(v, champs); if (!v.photo) delete v.photo; }
+}
+
+/** Retire une vue supplémentaire, et les flèches qui y menaient. */
+export function supprimerVue(c, cle) {
+  if (!cle) return;
+  c.vues = (c.vues || []).filter((v) => v.id !== cle);
+  if (!c.vues.length) delete c.vues;
+  vuesDe(c).forEach((v) => majVue(c, v.cle, { fleches: v.fleches.filter((f) => f.vers !== cle) }));
 }
 
 export class Arbre {
