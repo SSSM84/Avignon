@@ -9,7 +9,9 @@ import {
 } from './arbre.js';
 import { charger, sauver, ajouterAFile, mettreToutEnFile, exporter, importer, normaliserStructure, normaliserCentre, toutEffacer } from './stockage.js';
 import { synchroniser, avecServeur, prechargerPhotos, appelerApi, appelerConnecte, SessionRefusee } from './synchro.js';
-import { Photos, reduire, photosDe, estLocale } from './photos.js';
+import { Photos, photosDe, estLocale } from './photos.js';
+import { recadrerPhoto } from './recadrage.js';
+import { choisirDansBibliotheque } from './bibliotheque.js';
 import { donneesDemo } from './demo.js';
 import { analyserExport, produitsDe, lieuxDe, catalogue, articlesDepuisDotation } from './pharmacie.js';
 import {
@@ -17,7 +19,7 @@ import {
   exemplairesReels, racineExemplaire, LIBELLES,
 } from './types.js';
 
-export const VERSION = '0.8.0';
+export const VERSION = '0.9.0';
 const QUALITES = ['Infirmier', 'Médecin', 'Sapeur-pompier', 'Pharmacien', 'Autre'];
 
 let structure; let etat; let brouillons; let agent; let prefs; let arbre;
@@ -762,6 +764,7 @@ function outilsPhoto(c) {
     ${vues.length > 1 ? `<label>Nom de la vue <input data-act="vue-nom" maxlength="40" value="${e(vc.nom)}" placeholder="ex. Côté gauche, tiroir ouvert"></label>` : ''}
     <div class="actions">
       <label class="bouton">${vc.photo ? 'Changer la photo' : 'Prendre une photo'}<input type="file" accept="image/*" capture="environment" data-act="photo" hidden></label>
+      ${avecBibliotheque() ? '<button type="button" class="bouton" data-act="biblio-photo">Choisir dans la bibliothèque</button>' : ''}
       ${vc.photo ? `<button type="button" class="bouton danger" data-act="photo-suppr">${confirmer === `photo-${c.id}` ? 'Confirmer : retirer la photo' : 'Retirer la photo'}</button>` : ''}
       ${vc.cle ? `<button type="button" class="bouton danger" data-act="vue-suppr">${confirmer === `vue-${c.id}` ? 'Confirmer : supprimer la vue' : 'Supprimer cette vue'}</button>` : ''}
     </div>
@@ -783,6 +786,7 @@ function outilsPhoto(c) {
     ${c.vignette ? `<img class="vignette-apercu" data-photo="${e(c.vignette)}" alt="">` : ''}
     <div class="actions">
       <label class="bouton">${c.vignette ? 'Changer la vignette' : 'Ajouter une vignette'}<input type="file" accept="image/*" data-act="vignette" hidden></label>
+      ${avecBibliotheque() ? '<button type="button" class="bouton" data-act="biblio-vignette">Bibliothèque</button>' : ''}
       ${c.vignette ? '<button type="button" class="bouton danger" data-act="vignette-suppr">Retirer la vignette</button>' : ''}
     </div>
   </section>` : ''}`;
@@ -799,14 +803,24 @@ function afficherPhotos() {
   });
 }
 
-/** `ou` : 'vue' (photo de la vue affichée) ou 'vignette'. */
-async function prendrePhoto(c, fichier, ou = 'vue') {
-  if (!fichier) return;
+/** Bibliothèque de photos (dossier Drive « Photos ») : avec le serveur, pour les administrateurs. */
+const avecBibliotheque = () => avecServeur() && Boolean(session && session.moi.admin);
+
+/**
+ * `ou` : 'vue' (photo de la vue affichée) ou 'vignette'. `source` : fichier pris ou choisi sur l'appareil,
+ * ou 'bibliotheque'. La photo passe toujours par l'écran de recadrage et de redressement (Louis, 2026-12-20).
+ */
+async function prendrePhoto(c, source, ou = 'vue') {
+  if (!source) return;
   try {
-    const donnees = ou === 'vignette' ? await reduire(fichier, 480, 0.72) : await reduire(fichier);
+    const reglages = ou === 'vignette' ? { cote: 480, qualite: 0.72, titre: 'Recadrer la vignette' } : { cote: 1280, qualite: 0.72 };
+    const cle = vueCourante(c).cle;
+    const donnees = source === 'bibliotheque' ? await choisirDansBibliotheque(reglages) : await recadrerPhoto(source, reglages);
+    if (!donnees) return; // annulé
+    c = structure.contenants[c.id] || c; // une synchronisation a pu remplacer la structure pendant le recadrage
     const id = `local-${nouvelId()}${nouvelId()}`;
     await Photos.ecrire(id, donnees);
-    if (ou === 'vignette') c.vignette = id; else majVue(c, vueCourante(c).cle, { photo: id });
+    if (ou === 'vignette') c.vignette = id; else majVue(c, cle, { photo: id });
     enregistrer(c);
     avis = { texte: avecServeur() ? 'Photo enregistrée. Elle sera envoyée avec la prochaine synchronisation.' : 'Photo enregistrée sur cet appareil.', type: 'ok' };
   } catch (err) { avis = { texte: `Photo impossible : ${err.message}`, type: 'erreur' }; }
@@ -1432,6 +1446,8 @@ function surClic(ev) {
     confirmer = ''; supprimerVue(c, vueCourante(c).cle); vueActive.delete(c.id); enregistrer(c); return;
   }
   if (act === 'vignette-suppr') { delete c.vignette; enregistrer(c); return; }
+  if (act === 'biblio-photo') { prendrePhoto(c, 'bibliotheque'); return; }
+  if (act === 'biblio-vignette') { prendrePhoto(c, 'bibliotheque', 'vignette'); return; }
   if (act === 'gom-suppr') { const vc = vueCourante(c); majVue(c, vc.cle, { points: vc.points.filter((p) => `g:${p.cible}` !== aPoser) }); enregistrer(c); return; }
   if (act === 'fleche-suppr') { const vc = vueCourante(c); majVue(c, vc.cle, { fleches: vc.fleches.filter((f) => `f:${f.vers}` !== aPoser) }); enregistrer(c); return; }
   if (act === 'fleche-tourner') {
@@ -1489,8 +1505,8 @@ function surChangement(ev) {
   }
   const c = contenantCourant();
   if (!c) return;
-  if (act === 'photo') { prendrePhoto(c, t.files[0]); return; }
-  if (act === 'vignette') { prendrePhoto(c, t.files[0], 'vignette'); return; }
+  if (act === 'photo') { const f = t.files[0]; t.value = ''; prendrePhoto(c, f); return; }
+  if (act === 'vignette') { const f = t.files[0]; t.value = ''; prendrePhoto(c, f, 'vignette'); return; }
   if (act === 'pose-choix') { aPoser = t.value; rendre({ garder: true }); return; }
   if (act === 'vue-nom') { majVue(c, vueCourante(c).cle, { nom: t.value.trim().slice(0, 40) }); enregistrer(c); return; }
   if (act === 'gom-texte') {
