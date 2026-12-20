@@ -5,7 +5,7 @@
 import { jour, analyserDate, afficherDate, etatPeremption } from './dates.js';
 import {
   Arbre, CATEGORIES, nouvelId, normaliser, aCocher, suiviPeremption, attendue, articleIncomplet,
-  bilan, apresValidation, alertesPeremption, datePeremption, verifEnCours, vuesDe, majVue, supprimerVue,
+  bilan, apresValidation, alertesPeremption, verifsParScelle, datePeremption, verifEnCours, vuesDe, majVue, supprimerVue,
 } from './arbre.js';
 import { charger, sauver, ajouterAFile, mettreToutEnFile, exporter, importer, normaliserStructure, normaliserCentre, toutEffacer } from './stockage.js';
 import { synchroniser, avecServeur, prechargerPhotos, appelerApi, appelerConnecte, SessionRefusee } from './synchro.js';
@@ -13,13 +13,14 @@ import { Photos, photosDe, estLocale } from './photos.js';
 import { recadrerPhoto } from './recadrage.js';
 import { choisirDansBibliotheque } from './bibliotheque.js';
 import { donneesDemo } from './demo.js';
+import { lireLigne, lireListe, completerArticle, chercher } from './saisie.js';
 import { analyserExport, produitsDe, lieuxDe, catalogue, articlesDepuisDotation, completerLignes } from './pharmacie.js';
 import {
   canonique, copierDepuisModele, repercuter, repercuterEnChaine, personnalisations, enRetard,
   exemplairesReels, racineExemplaire, LIBELLES,
 } from './types.js';
 
-export const VERSION = '0.9.0';
+export const VERSION = '0.10.0';
 const QUALITES = ['Infirmier', 'Médecin', 'Sapeur-pompier', 'Pharmacien', 'Autre'];
 
 let structure; let etat; let brouillons; let agent; let prefs; let arbre;
@@ -28,6 +29,9 @@ let demandesEnAttente = 0; // administrateurs : demandes d'accès à traiter
 let infosInscription = null; // centres et fonctions proposés dans le formulaire de demande
 let listeComptes = null; // écran Comptes (administrateurs)
 let gestion = false;
+let ouverts = new Set(); // contenants scellables déclarés « ouverts » pendant cette visite : on fait la vérification
+let perRapide = false; // saisie rapide : péremption cochée par défaut pour les articles hors dotation pharmacie
+let dernierRetire = null; // { contenant, article, index } : pour « Annuler » après une suppression d'article
 let aPoser = ''; // gestion : « g:<sous-contenant> » (gommette) ou « f:<clé de vue> » (flèche) à poser sur la photo
 const vueActive = new Map(); // contenant → clé de la vue affichée (comme MySMUR)
 let filtrePer = 'tout'; // péremptions : tout, vecteurs, lieux, mobiles
@@ -72,7 +76,12 @@ function demarrer() {
   zone.addEventListener('click', surClic);
   zone.addEventListener('change', surChangement);
   zone.addEventListener('submit', surEnvoi);
-  zone.addEventListener('input', (ev) => { if (ev.target.dataset.act === 'pharma-recherche') filtrerProduits(ev.target.value); });
+  zone.addEventListener('input', (ev) => {
+    if (ev.target.dataset.act === 'pharma-recherche') filtrerProduits(ev.target.value);
+    if (ev.target.dataset.act === 'rapide') majSuggestions(ev.target);
+  });
+  zone.addEventListener('keydown', surTouche);
+  zone.addEventListener('pointerdown', surPoignee);
   document.getElementById('bouton-gestion').addEventListener('click', () => { gestion = !gestion; confirmer = ''; rendre({ garder: true }); });
   document.getElementById('bouton-menu').addEventListener('click', () => basculerMenu(!menuOuvert));
   document.getElementById('voile').addEventListener('click', () => basculerMenu(false));
@@ -363,7 +372,7 @@ function carte(c, ctxC) {
   const cat = CATEGORIES[c.categorie] && c.categorie !== 'primaire' ? `<span class="cat">${e(CATEGORIES[c.categorie].nom)}</span>` : '';
   return `<a class="carte ${b.classe}${vignetteDe(c) ? ' avec-photo' : ''}" href="#inv=${c.id}">
     ${vignetteDe(c) ? `<img class="vignette" data-photo="${e(vignetteDe(c))}" alt="">` : ''}
-    <span class="carte-titre">${e(c.nom) || '<em>Sans nom</em>'} ${cat}</span>
+    <span class="carte-titre">${e(c.nom) || '<em>Sans nom</em>'} ${cat}${c.scellable ? ' <span class="cat">🔒 Scellable</span>' : ''}</span>
     <span class="carte-etat">${texteEtat(b)}</span>
     ${b.total ? `<span class="barre"><span style="width:${pct}%"></span></span>` : ''}
     ${badges(b)}
@@ -372,7 +381,7 @@ function carte(c, ctxC) {
 
 function blocAvis() {
   if (!avis) return '';
-  const h = `<p class="avis ${avis.type || ''}" role="status">${e(avis.texte)}</p>`;
+  const h = `<p class="avis ${avis.type || ''}" role="status">${e(avis.texte)}${avis.annuler ? ` <button type="button" class="lien-bouton" data-act="${avis.annuler}">Annuler</button>` : ''}</p>`;
   avis = null;
   return h;
 }
@@ -647,23 +656,77 @@ function ligneArticle(c, a, b, seuil) {
   </li>`;
 }
 
-function ligneEdition(a, i, n) {
-  const fleches = `<button type="button" class="mini" data-act="art-monter" data-art="${a.id}" ${i === 0 ? 'disabled' : ''} aria-label="Monter">↑</button>
-    <button type="button" class="mini" data-act="art-descendre" data-art="${a.id}" ${i === n - 1 ? 'disabled' : ''} aria-label="Descendre">↓</button>
-    <button type="button" class="mini danger" data-act="art-suppr" data-art="${a.id}" aria-label="Supprimer">✕</button>`;
+const puce = (act, a, cle, texte, titre) => `<label class="puce" title="${titre}"><input type="checkbox" data-act="${act}" data-art="${a.id}" ${a[cle] ? 'checked' : ''}><span>${texte}</span></label>`;
+
+function ligneEdition(a) {
+  const poignee = `<button type="button" class="poignee" data-act="art-glisser" data-art="${a.id}" aria-label="Déplacer ${e(a.nom)} (glisser, ou flèches haut/bas)" title="Glisser pour déplacer">⠿</button>`;
+  const suppr = `<button type="button" class="mini danger" data-act="art-suppr" data-art="${a.id}" aria-label="Supprimer ${e(a.nom)}">✕</button>`;
   if (a.separateur) {
-    return `<li class="edition sep-edition"><input data-act="art-nom" data-art="${a.id}" value="${e(a.nom)}" aria-label="Intertitre" placeholder="Intertitre"><span class="outils">${fleches}</span></li>`;
+    return `<li class="edition sep-edition" data-art-li="${a.id}">${poignee}<input class="ed-nom" data-act="art-nom" data-art="${a.id}" value="${e(a.nom)}" aria-label="Intertitre" placeholder="Intertitre" enterkeyhint="next">${suppr}</li>`;
   }
-  return `<li class="edition">
-    <input class="ed-nom" data-act="art-nom" data-art="${a.id}" value="${e(a.nom)}" aria-label="Article" placeholder="Article" list="catalogue-pharma">
-    <input class="ed-qte" data-act="art-qte" data-art="${a.id}" value="${e(a.quantite)}" aria-label="Quantité" placeholder="Qté">
-    <span class="options">
-      <label><input type="checkbox" data-act="art-per" data-art="${a.id}" ${a.peremption ? 'checked' : ''}> Péremption</label>
-      <label><input type="checkbox" data-act="art-min" data-art="${a.id}" ${a.quantiteMin ? 'checked' : ''}> Minimum</label>
-      <label><input type="checkbox" data-act="art-fac" data-art="${a.id}" ${a.facultatif ? 'checked' : ''}> Facultatif</label>
-    </span>
-    <span class="outils">${fleches}</span>
+  return `<li class="edition" data-art-li="${a.id}">${poignee}
+    <input class="ed-nom" data-act="art-nom" data-art="${a.id}" value="${e(a.nom)}" aria-label="Article" placeholder="Article" list="catalogue-pharma" enterkeyhint="next">
+    ${suppr}
+    <span class="options"><label class="ed-qte-l"><input class="ed-qte" data-act="art-qte" data-art="${a.id}" value="${e(a.quantite)}" aria-label="Quantité de ${e(a.nom)}" placeholder="Qté" inputmode="numeric" enterkeyhint="next"></label>${puce('art-per', a, 'peremption', 'Péremption', 'Date de péremption à relever')}${puce('art-min', a, 'quantiteMin', '≥ Min.', 'La quantité est un minimum')}${puce('art-fac', a, 'facultatif', 'Facultatif', 'Absence non comptée comme manquant')}</span>
   </li>`;
+}
+
+function blocSaisieRapide() {
+  return `<form class="saisie-rapide" data-form="art-rapide" autocomplete="off">
+      <div class="ligne-rapide">
+        <input name="ligne" data-act="rapide" placeholder="Ajouter : ex. 2 Cathéter 18G" aria-label="Ajouter un article" enterkeyhint="done" autocapitalize="sentences">
+        <button class="bouton principal">Ajouter</button>
+      </div>
+      <ul class="suggestions" id="suggestions" role="listbox" hidden></ul>
+      <label class="puce"><input type="checkbox" data-act="rapide-per" ${perRapide ? 'checked' : ''}><span>Péremption par défaut</span></label>
+    </form>
+    <details class="aide-saisie"><summary>Astuces de saisie</summary>
+      <ul>
+        <li>Tapez le début des mots : « cath 18 » propose les produits de la dotation pharmacie. Un produit de la dotation est suivi en péremption.</li>
+        <li>Quantité devant ou derrière : « 2 Garrot », « Garrot x2 ». Minimum : « ≥10 Compresses » ou « 10+ Compresses ».</li>
+        <li>« Ciseaux (fac) » : facultatif. « Lampe * » : avec péremption.</li>
+        <li>« # Cathéters » ou « Cathéters : » : intertitre.</li>
+        <li>Glissez la poignée ⠿ pour changer l'ordre.</li>
+      </ul>
+    </details>
+    <details class="coller-liste"><summary>Coller une liste (une ligne par article)</summary>
+      <form data-form="art-liste">
+        <textarea name="liste" rows="6" placeholder="# Cathéters&#10;2 Cathéter 14G&#10;2 Cathéter 18G&#10;# Solutés&#10;NaCl 0,9 % 250 mL x2"></textarea>
+        <button class="bouton">Ajouter la liste</button>
+      </form>
+    </details>`;
+}
+
+function produitsCatalogue() { return produitsDe(lignesPharmacie()); }
+
+/** Ajoute les articles lus à la fin du contenant ; rend le nombre d'articles (hors intertitres) ajoutés. */
+function ajouterArticles(c, lus) {
+  const produits = produitsCatalogue();
+  const nouveaux = lus.map((x) => completerArticle(x, { produits, peremption: perRapide }))
+    .map((x) => (x.separateur ? { id: nouvelId(), nom: x.nom, separateur: true } : { id: nouvelId(), ...x }));
+  if (!nouveaux.length) return 0;
+  c.articles.push(...nouveaux);
+  enregistrer(c);
+  return nouveaux.filter((x) => !x.separateur).length;
+}
+
+function majSuggestions(champ) {
+  const ul = document.getElementById('suggestions');
+  if (!ul) return;
+  const noms = chercher(catalogue(lignesPharmacie()), champ.value);
+  ul.innerHTML = noms.map((n) => `<li role="option"><button type="button" data-act="suggestion" data-nom="${e(n)}">${e(n)}</button></li>`).join('');
+  ul.hidden = !noms.length;
+}
+
+function choisirSuggestion(nom) {
+  const champ = zone.querySelector('[data-act="rapide"]');
+  if (!champ) return;
+  const lu = lireLigne(champ.value);
+  const avant = lu && !lu.separateur && lu.quantite ? `${lu.quantiteMin ? '≥' : ''}${lu.quantite} ` : '';
+  champ.value = `${avant}${nom}`;
+  majSuggestions(champ);
+  const ul = document.getElementById('suggestions'); if (ul) ul.hidden = true;
+  champ.focus();
 }
 
 function outilsContenant(c) {
@@ -683,6 +746,7 @@ function outilsContenant(c) {
       <option value="" ${!c.categorie ? 'selected' : ''}>Poche, compartiment</option>
       <option value="immobile" ${c.categorie === 'immobile' ? 'selected' : ''}>Fixe (coffre, tiroir, placard)</option>
       <option value="mobile" ${c.categorie === 'mobile' ? 'selected' : ''}>Mobile (sac, ampoulier)</option></select></label>
+    <label class="option-ligne"><input type="checkbox" data-act="c-scel" ${c.scellable ? 'checked' : ''}> Scellable : fermé par un scellé une fois vérifié</label>
     <label>Déplacer dans <select data-act="c-parent"><option value="">— garder ici —</option>${parentsPossibles.map((x) => `<option value="${x.id}">${e(x.nom)}</option>`).join('')}</select></label>`}
     <div class="actions">
       <button type="button" class="bouton" data-act="c-monter" ${i <= 0 ? 'disabled' : ''}>Monter</button>
@@ -966,9 +1030,10 @@ function ecranInventaire(id) {
   if (gestion) {
     liste = `<section class="panneau">
       <h2>Liste du contenant</h2>
-      <ul class="liste">${c.articles.map((a, i) => ligneEdition(a, i, c.articles.length)).join('')}</ul>
+      ${c.articles.length ? '' : '<p class="aide">Liste vide : tapez les articles un par un ci-dessous (Entrée pour ajouter), ou collez une liste.</p>'}
+      <ul class="liste liste-edition">${c.articles.map((a) => ligneEdition(a)).join('')}</ul>
       <datalist id="catalogue-pharma">${catalogue(lignesPharmacie()).map((n) => `<option value="${e(n)}">`).join('')}</datalist>
-      <div class="actions"><button type="button" class="bouton" data-act="art-ajout">+ Article</button><button type="button" class="bouton" data-act="art-sep">+ Intertitre</button></div>
+      ${blocSaisieRapide()}
     </section>`;
   } else if (estType && articles.length) {
     liste = `<section class="panneau"><h2>Liste du type</h2><ul class="liste">${c.articles.map((a) => (a.separateur ? `<li class="sep">${e(a.nom)}</li>`
@@ -992,10 +1057,12 @@ function ecranInventaire(id) {
       ${b.remarques.length ? `<details><summary>${pluriel(b.remarques.length, 'remarque')}</summary><ul>${b.remarques.map((r) => `<li>« ${e(r.texte)} » (${e(r.agent)}, <a href="#inv=${r.ou}">${e(arbre.cheminNoms(r.ou))}</a>)</li>`).join('')}</ul></details>` : ''}
     </div>` : ''}
     ${estType ? blocType(c) : blocExemplaire(c)}
+    ${!estType && !gestion && c.scellable && b.total && !b.complet && !ouverts.has(c.id) ? blocQuestionScelle(c) : ''}
     ${blocPhoto(c, cx)}
+    ${gestion ? liste : ''}
     ${gestion ? outilsContenant(c) : ''}
     ${enfants.length ? `<div class="grille">${enfants.map((x) => carte(x, cx)).join('')}</div>` : ''}
-    ${liste}
+    ${gestion ? '' : liste}
     ${!enfants.length && !articles.length && !gestion ? '<p class="aide">Ce contenant est vide. Appuyez sur « Modifier » pour ajouter des sous-contenants ou une liste.</p>' : ''}`;
 }
 
@@ -1044,6 +1111,41 @@ function valider(c) {
   sauver.etat(etat); sauver.brouillons(brouillons);
   confirmer = '';
   avis = { texte: `« ${c.nom} » vérifié${manquants.length ? ` : ${pluriel(manquants.length, 'manquant')}` : ''}.`, type: manquants.length ? 'attention' : 'ok' };
+  const cible = apresValidation(arbre, c, ctx(c.id));
+  if (cible === c.id) rendre(); else location.hash = `#inv=${cible}`;
+}
+
+// ---------- Contenants scellables (repris de MySMUR) ----------
+
+function blocQuestionScelle(c) {
+  return `<section class="panneau question-scelle">
+    <h2>🔒 Ce contenant est-il scellé ?</h2>
+    <p>Scellé intact : le contenu est complet, sa vérification est validée sur la base de la dernière réalisée. Scellé rompu ou absent : faites la vérification du contenu.</p>
+    <div class="actions">
+      <button type="button" class="bouton principal" data-act="scelle-oui">Oui, scellé intact</button>
+      <button type="button" class="bouton" data-act="scelle-non">Non, il est ouvert</button>
+    </div>
+  </section>`;
+}
+
+function validerScelle(c) {
+  if (!agent) { avis = { texte: 'Indiquez d\'abord votre nom (en haut de l\'accueil ou dans Réglages).', type: 'erreur' }; location.hash = '#'; return; }
+  const liste = verifsParScelle(arbre, c, ctx(c.id), voitPer());
+  const maintenant = new Date().toISOString();
+  for (const x of liste) {
+    const d = x.contenant;
+    const chemin = arbre.cheminNoms(d.id, ' > ');
+    const saisie = { action: 'verifierInventaire', contenant: d.id, centre: arbre.centreDe(d.id), agent: nomAgent(), detail: { chemin, articles: x.articles, remarque: x.remarque, scelle: true } };
+    if (!mettreEnFile(saisie)) { avis = { texte: 'Non enregistré : la mémoire de l\'appareil est pleine.', type: 'erreur' }; sauver.etat(etat); rendre({ garder: true }); return; }
+    const verif = { date: maintenant, agent: nomAgent(), manquants: x.manquants.map((a) => ({ id: a.id, nom: libelleManquant(a) })), remarque: x.remarque, scelle: true };
+    etat.verifs[d.id] = verif;
+    etat.historique.unshift({ id: nouvelId(), contenant: d.id, centre: arbre.centreDe(d.id), chemin, ...verif, nbArticles: x.articles.length });
+    delete brouillons.liste[d.id];
+  }
+  etat.historique = etat.historique.slice(0, 3000);
+  sauver.etat(etat); sauver.brouillons(brouillons);
+  const nbManq = liste.reduce((n, x) => n + x.manquants.length, 0);
+  avis = { texte: `« ${c.nom} » scellé : ${pluriel(liste.length, 'liste validée', 'listes validées')} sur la base de la dernière vérification${nbManq ? `, ${pluriel(nbManq, 'manquant')} déjà connu${nbManq > 1 ? 's' : ''}` : ''}.`, type: nbManq ? 'attention' : 'ok' };
   const cible = apresValidation(arbre, c, ctx(c.id));
   if (cible === c.id) rendre(); else location.hash = `#inv=${cible}`;
 }
@@ -1375,6 +1477,70 @@ function ecranReglages() {
 
 // ---------- Événements ----------
 
+/** Clavier dans la liste en mode Modifier : Entrée passe à la ligne suivante, flèches sur la poignée = déplacer. */
+function surTouche(ev) {
+  const t = ev.target;
+  const act = t.dataset && t.dataset.act;
+  if (act === 'art-glisser' && (ev.key === 'ArrowUp' || ev.key === 'ArrowDown')) {
+    const c = contenantCourant();
+    const i = c ? c.articles.findIndex((a) => a.id === t.dataset.art) : -1;
+    if (i < 0 || !deplacerDansListe(c.articles, i, ev.key === 'ArrowUp' ? -1 : 1)) return;
+    ev.preventDefault(); enregistrer(c);
+    zone.querySelector(`[data-act="art-glisser"][data-art="${t.dataset.art}"]`)?.focus();
+    return;
+  }
+  if (act === 'rapide' && ev.key === 'Escape') { const ul = document.getElementById('suggestions'); if (ul) ul.hidden = true; return; }
+  if (act === 'rapide' && ev.key === 'ArrowDown') { const b = zone.querySelector('#suggestions:not([hidden]) button'); if (b) { ev.preventDefault(); b.focus(); } return; }
+  if (act === 'suggestion' && (ev.key === 'ArrowDown' || ev.key === 'ArrowUp')) {
+    ev.preventDefault();
+    const li = t.closest('li');
+    const autre = ev.key === 'ArrowDown' ? li.nextElementSibling : li.previousElementSibling;
+    if (autre) autre.querySelector('button').focus(); else if (ev.key === 'ArrowUp') zone.querySelector('[data-act="rapide"]')?.focus();
+    return;
+  }
+  if (ev.key === 'Enter' && (act === 'art-nom' || act === 'art-qte')) {
+    ev.preventDefault();
+    t.blur(); // enregistre la ligne (événement change)
+    const lignes = [...zone.querySelectorAll('.liste-edition [data-act="art-nom"]')];
+    const suivant = lignes[lignes.indexOf(t.closest('li').querySelector('[data-act="art-nom"]')) + 1];
+    (suivant || zone.querySelector('[data-act="rapide"]'))?.focus();
+  }
+}
+
+/** Glisser-déposer d'un article par sa poignée (doigt ou souris). */
+function surPoignee(ev) {
+  const poignee = ev.target.closest('[data-act="art-glisser"]');
+  if (!poignee || !gestion) return;
+  const c = contenantCourant();
+  const li = poignee.closest('li');
+  const ul = li && li.parentElement;
+  if (!c || !ul) return;
+  ev.preventDefault();
+  // Écoute sur le document : déplacer la ligne dans le DOM ferait perdre la capture du pointeur.
+  li.classList.add('glisse'); document.body.classList.add('glisse-en-cours');
+  const bouger = (e2) => {
+    const sous = document.elementFromPoint(e2.clientX, e2.clientY)?.closest('.liste-edition > li');
+    if (!sous || sous === li || sous.parentElement !== ul) return;
+    const r = sous.getBoundingClientRect();
+    ul.insertBefore(li, e2.clientY > r.top + r.height / 2 ? sous.nextSibling : sous);
+  };
+  const lacher = () => {
+    document.removeEventListener('pointermove', bouger);
+    document.removeEventListener('pointerup', lacher);
+    document.removeEventListener('pointercancel', lacher);
+    li.classList.remove('glisse'); document.body.classList.remove('glisse-en-cours');
+    const ordre = [...ul.children].map((x) => x.dataset.artLi);
+    const avant = c.articles.map((a) => a.id);
+    if (ordre.join() === avant.join()) return;
+    const parId = new Map(c.articles.map((a) => [a.id, a]));
+    c.articles = ordre.map((id) => parId.get(id)).filter(Boolean);
+    enregistrer(c);
+  };
+  document.addEventListener('pointermove', bouger);
+  document.addEventListener('pointerup', lacher);
+  document.addEventListener('pointercancel', lacher);
+}
+
 function contenantCourant() { const r = route(); return r.ecran === 'inv' ? arbre.contenant(r.id) : null; }
 
 function surClic(ev) {
@@ -1385,6 +1551,8 @@ function surClic(ev) {
   const c = contenantCourant();
   const idA = cible.dataset.art;
   if (act === 'valider' && c) return valider(c);
+  if (act === 'scelle-oui' && c) return validerScelle(c);
+  if (act === 'scelle-non' && c) { ouverts.add(c.id); rendre({ garder: true }); return; }
   if (act === 'imprimer') return window.print();
   if (act === 'exporter') return telecharger();
   if (act === 'per-filtre') { filtrePer = cible.dataset.valeur; rendre({ garder: true }); return; }
@@ -1474,17 +1642,24 @@ function surClic(ev) {
     location.hash = parent ? `#inv=${parent}` : '#';
     return;
   }
-  if (act === 'art-ajout' || act === 'art-sep') {
-    c.articles.push(act === 'art-sep' ? { id: nouvelId(), nom: '', separateur: true } : { id: nouvelId(), nom: '', quantite: '1', peremption: false });
-    enregistrer(c);
-    const champs = zone.querySelectorAll('[data-act="art-nom"]');
-    champs[champs.length - 1]?.focus();
+  if (act === 'suggestion') { choisirSuggestion(cible.dataset.nom); return; }
+  if (act === 'art-annuler') {
+    const r = dernierRetire;
+    dernierRetire = null;
+    if (r && r.contenant === c.id && !c.articles.some((x) => x.id === r.article.id)) {
+      c.articles.splice(Math.min(r.index, c.articles.length), 0, r.article);
+      avis = { texte: `« ${r.article.nom || 'Intertitre'} » remis.`, type: 'ok' };
+      enregistrer(c);
+    }
     return;
   }
   const i = c.articles.findIndex((a) => a.id === idA);
-  if (act === 'art-monter' && deplacerDansListe(c.articles, i, -1)) return enregistrer(c);
-  if (act === 'art-descendre' && deplacerDansListe(c.articles, i, 1)) return enregistrer(c);
-  if (act === 'art-suppr' && i >= 0) { c.articles.splice(i, 1); enregistrer(c); }
+  if (act === 'art-suppr' && i >= 0) {
+    const [retire] = c.articles.splice(i, 1);
+    dernierRetire = { contenant: c.id, article: retire, index: i };
+    avis = { texte: `« ${retire.nom || 'Ligne vide'} » retiré.`, type: 'ok', annuler: 'art-annuler' };
+    enregistrer(c);
+  }
 }
 
 function surChangement(ev) {
@@ -1515,6 +1690,7 @@ function surChangement(ev) {
   if (!c) return;
   if (act === 'photo') { const f = t.files[0]; t.value = ''; prendrePhoto(c, f); return; }
   if (act === 'vignette') { const f = t.files[0]; t.value = ''; prendrePhoto(c, f, 'vignette'); return; }
+  if (act === 'rapide-per') { perRapide = t.checked; return; }
   if (act === 'pose-choix') { aPoser = t.value; rendre({ garder: true }); return; }
   if (act === 'vue-nom') { majVue(c, vueCourante(c).cle, { nom: t.value.trim().slice(0, 40) }); enregistrer(c); return; }
   if (act === 'gom-texte') {
@@ -1549,6 +1725,7 @@ function surChangement(ev) {
   // Gestion
   if (act === 'c-nom') { c.nom = t.value.trim(); enregistrer(c, false); return; }
   if (act === 'c-cat') { c.categorie = t.value; enregistrer(c, false); return; }
+  if (act === 'c-scel') { if (t.checked) c.scellable = true; else delete c.scellable; enregistrer(c); return; }
   if (act === 'c-lieu') { if (t.value) c.lieu = true; else delete c.lieu; enregistrer(c); return; }
   if (act === 'c-centre') { c.centre = t.value; enregistrer(c); return; }
   if (act === 'c-parent' && t.value) {
@@ -1631,6 +1808,23 @@ function surEnvoi(ev) {
       sauver.structure(structure); sauver.prefs(prefs);
       mettreEnFile({ action: 'enregistrerCentre', centre: structure.centres[id] });
       avis = { texte: `Centre « ${nom} » ajouté.`, type: 'ok' }; rendre(); break;
+    }
+    case 'art-rapide': {
+      const c = contenantCourant();
+      if (!c || !peutModifier()) return;
+      const lu = lireLigne(donnees.ligne);
+      if (!lu) return;
+      ajouterArticles(c, [lu]);
+      const champ = zone.querySelector('[data-act="rapide"]');
+      if (champ) { champ.focus({ preventScroll: true }); champ.scrollIntoView({ block: 'center' }); }
+      break;
+    }
+    case 'art-liste': {
+      const c = contenantCourant();
+      if (!c || !peutModifier()) return;
+      const n = ajouterArticles(c, lireListe(donnees.liste));
+      if (n) { avis = { texte: `${pluriel(n, 'article')} ajouté${n > 1 ? 's' : ''}.`, type: 'ok' }; rendre({ garder: true }); }
+      break;
     }
     case 'majper': majPeremption(f.dataset.c, f.dataset.a, String(donnees.date || '')); break;
     case 'pharma-lire': if (peutModifier()) lirePharmaSap(String(donnees.texte || '')); break;

@@ -111,3 +111,23 @@ test('alertes de péremption triées de la plus urgente', () => {
   assert.deepEqual(al.map((x) => x.a.id), ['p2', 'p1']);
   assert.equal(alertesPeremption(a, a.vecteurs('autre'), { etat, seuil: 30, aujourdhui: AUJ }).length, 0);
 });
+
+test('contenant scellé : validé sur la base de la dernière vérification', async () => {
+  const { Arbre, verifsParScelle } = await import('../js/arbre.js');
+  const t = {
+    sac: { id: 'sacaaaa1', parent: '', nom: 'Sac', ordre: 0, scellable: true, articles: [] },
+    p1: { id: 'pocheaa1', parent: 'sacaaaa1', nom: 'Poche 1', ordre: 0, articles: [{ id: 'arta0001', nom: 'Garrot', quantite: '2' }, { id: 'arta0002', nom: 'Adré', quantite: '1', peremption: true }] },
+    p2: { id: 'pocheaa2', parent: 'sacaaaa1', nom: 'Poche 2', ordre: 1, articles: [{ id: 'arta0003', nom: 'Ciseaux', quantite: '1' }] },
+  };
+  const contenants = Object.fromEntries(Object.values(t).map((c) => [c.id, c]));
+  const arbre = new Arbre(contenants);
+  const etat = { verifs: { pocheaa1: { date: '2026-12-01T08:00:00Z', agent: 'X', manquants: [{ id: 'arta0001', nom: 'Garrot' }] } },
+    peremptions: { 'pocheaa1/arta0002': { date: '2027-03-31' } }, historique: [] };
+  const r = verifsParScelle(arbre, arbre.contenant('sacaaaa1'), { etat, aujourdhui: '2026-12-20', periodicite: 1 });
+  assert.equal(r.length, 2);
+  assert.deepEqual(r[0].manquants.map((a) => a.id), ['arta0001']);
+  assert.equal(r[0].articles[1].peremption, '2027-03-31');
+  assert.match(r[0].remarque, /^Scellé : validé sur la base de la vérification du/);
+  assert.equal(r[1].manquants.length, 0);
+  assert.match(r[1].remarque, /réputé complet/);
+});

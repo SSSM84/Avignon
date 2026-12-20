@@ -275,3 +275,31 @@ export function alertesPeremption(arbre, racines, ctx) {
   })));
   return alertes.sort((x, y) => x.jours - y.jours);
 }
+
+/**
+ * Contenant scellable trouvé scellé (repris de MySMUR) : sa vérification et celle de tout ce qu'il contient
+ * sont validées sur la base de la dernière réalisée (mêmes manquants, quantités attendues, dates connues).
+ * Sans vérification antérieure, le contenu est réputé complet. Les listes déjà vérifiées sur la période sont laissées.
+ * Rend [{ contenant, articles, manquants, remarque }] ; avecPer : relever les dates (droit aux péremptions).
+ */
+export function verifsParScelle(arbre, c, ctx, avecPer = true) {
+  const { etat, aujourdhui, periodicite = 1 } = ctx;
+  return arbre.descendants(c.id)
+    .filter((d) => aCocher(d).length && !arbre.dansUnModele(d.id) && !verifEnCours(etat.verifs[d.id], aujourdhui, periodicite))
+    .map((d) => {
+      const derniere = etat.verifs[d.id];
+      const absents = new Set(derniere ? (derniere.manquants || []).map((m) => m.id) : []);
+      const articles = aCocher(d).map((a) => {
+        const att = attendue(a);
+        return {
+          id: a.id, nom: a.nom, ok: !absents.has(a.id), ...(a.facultatif ? { facultatif: true } : {}),
+          ...(att !== null ? { attendu: att, quantite: absents.has(a.id) ? 0 : att, ...(a.quantiteMin ? { min: true } : {}) } : {}),
+          ...(suiviPeremption(a) && avecPer ? { peremption: datePeremption(etat, d.id, a.id) } : {}),
+        };
+      });
+      const remarque = derniere && derniere.date
+        ? `Scellé : validé sur la base de la vérification du ${new Date(derniere.date).toLocaleDateString('fr-FR')} (${derniere.agent}).`
+        : 'Scellé : aucune vérification antérieure, réputé complet.';
+      return { contenant: d, articles, manquants: articles.filter(articleIncomplet), remarque };
+    });
+}

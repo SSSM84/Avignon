@@ -178,14 +178,35 @@ main { flex: 1; width: 100%; max-width: 860px; margin: 0 auto; padding: 16px; ou
 /* Gestion */
 .mode-gestion main { background: repeating-linear-gradient(-45deg, transparent 0 18px, rgba(29,78,216,.03) 18px 36px); }
 .gestion { border: 2px dashed var(--bleu); }
-.edition { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--bord); }
-.edition input:not([type=checkbox]) { font: inherit; padding: 8px; border-radius: 8px; border: 1px solid var(--bord); background: var(--surface); color: var(--texte); }
-.edition .ed-nom, .sep-edition input { flex: 1 1 200px; }
-.sep-edition input { font-weight: 700 !important; }
-.edition .ed-qte { width: 70px; }
-.edition .options { display: flex; gap: 10px; flex-wrap: wrap; font-size: .85rem; }
-.edition .options label { display: inline-flex; align-items: center; gap: 4px; margin: 0; font-weight: 400; }
-.edition .outils { display: flex; gap: 4px; margin-left: auto; }
+.edition { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--bord); background: var(--surface); }
+.edition input:not([type=checkbox]) { font: inherit; padding: 8px; border-radius: 8px; border: 1px solid var(--bord); background: var(--surface); color: var(--texte); min-width: 0; }
+.edition .ed-nom { flex: 1 1 0; }
+.sep-edition { padding-top: 14px; }
+.sep-edition input { font-weight: 700 !important; text-transform: uppercase; letter-spacing: .03em; }
+.edition .ed-qte { width: 52px; flex: none; text-align: center; }
+.edition .options { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; flex-basis: 100%; padding-left: 36px; }
+.panneau .ed-qte-l { display: inline-flex; align-items: center; gap: 4px; margin: 0 2px 0 0 !important; font-weight: 400 !important; color: var(--doux); }
+.edition .ed-qte { padding: 4px 6px !important; width: 48px !important; margin: 0 !important; display: inline-block !important;}
+.glisse-en-cours { user-select: none; -webkit-user-select: none; }
+.edition.glisse { opacity: .85; box-shadow: 0 6px 18px rgba(0,0,0,.18); position: relative; z-index: 2; border-radius: 10px; }
+.poignee { flex: none; width: 34px; height: 40px; border: 0; background: none; color: var(--doux); font-size: 1.3rem; cursor: grab; touch-action: none; border-radius: 8px; padding: 0; }
+.poignee:focus-visible { outline: 2px solid var(--bleu); }
+.edition.glisse .poignee { cursor: grabbing; }
+.puce, .panneau .puce { display: inline-flex; margin: 0 !important; font-weight: 400 !important; cursor: pointer; }
+.puce input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.puce span { font-size: .78rem; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--bord); color: var(--doux); background: var(--surface); user-select: none; }
+.puce input:checked + span { background: var(--bleu); border-color: var(--bleu); color: #fff; }
+.puce input:focus-visible + span { outline: 2px solid var(--bleu); outline-offset: 2px; }
+.saisie-rapide { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; position: relative; }
+.ligne-rapide { display: flex; gap: 8px; }
+.ligne-rapide input { flex: 1; min-width: 0; font: inherit; padding: 10px 12px; border-radius: 10px; border: 2px solid var(--bleu); background: var(--surface); color: var(--texte); }
+.suggestions { list-style: none; margin: 0; padding: 4px; border: 1px solid var(--bord); border-radius: 10px; background: var(--surface); box-shadow: 0 6px 18px rgba(0,0,0,.12); max-height: 50vh; overflow: auto; }
+.suggestions button { display: block; width: 100%; text-align: left; font: inherit; font-size: .9rem; padding: 9px 10px; border: 0; background: none; color: var(--texte); border-radius: 8px; cursor: pointer; }
+.suggestions button:hover, .suggestions button:focus { background: var(--gris-clair, #eee); outline: none; }
+.aide-saisie, .coller-liste { margin-top: 10px; font-size: .9rem; }
+.aide-saisie ul { margin: 6px 0 0; padding-left: 20px; color: var(--doux); }
+.coller-liste textarea { width: 100%; box-sizing: border-box; font: inherit; padding: 8px; border-radius: 8px; border: 1px solid var(--bord); margin: 8px 0; }
+.lien-bouton { font: inherit; font-weight: 700; background: none; border: 0; color: inherit; text-decoration: underline; cursor: pointer; padding: 0 4px; }
 .mini { width: 36px; height: 36px; border-radius: 8px; border: 1px solid var(--bord); background: var(--surface); color: var(--texte); font: inherit; cursor: pointer; }
 .mini.danger { color: var(--rouge); }
 .mini:disabled { opacity: .35; }
@@ -331,6 +352,13 @@ body.sans-defilement { overflow: hidden; }
 .vignette-biblio img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .vignette-biblio .sans-apercu { display: block; padding: 6px; font-size: .75rem; color: var(--doux); word-break: break-all; }
 .vignette-biblio:focus-visible { outline: 3px solid var(--bleu); outline-offset: 2px; }
+
+/* Avis avec « Annuler » : affiché en bas de l'écran, là où l'on travaille. */
+.avis:has(.lien-bouton) { position: fixed; left: 12px; right: 12px; bottom: 16px; z-index: 30; max-width: 560px; margin: 0 auto; box-shadow: 0 6px 18px rgba(0,0,0,.2); }
+.question-scelle { border: 2px solid var(--bleu); }
+.question-scelle p { margin: 6px 0 10px; }
+.panneau .option-ligne { display: flex; align-items: center; gap: 8px; font-weight: 400; }
+.panneau .option-ligne input { width: 22px; height: 22px; }
 
 </style>
 </head>
@@ -660,6 +688,110 @@ function analyserHtml(html) {
   return analyserExport(morceaux.join('\n'));
 }
 
+// ===== js/saisie.js =====
+// Saisie rapide des listes d'articles (mode « Modifier ») : une ligne de texte libre devient un article.
+// Fonctions pures, sans DOM, testées dans tests/saisie.test.mjs.
+//
+//   « 2 Cathéter 18G »          → Cathéter 18G, quantité 2
+//   « Cathéter 18G x2 », « … (2) », « Cathéter 18G<tab>2 » (copie d'un tableau Word/Excel) → idem
+//   « ≥10 Compresses », « 10+ Compresses », « min 10 Compresses » → quantité minimale 10
+//   « Ciseaux (fac) », « Ciseaux ? »  → facultatif
+//   « Lampe (per) », « Lampe * »     → suivi en péremption
+//   « # Cathéters », « Cathéters : », « CATHÉTERS : » → intertitre
+// Un nombre suivi d'une unité (« 10 mL », « 5 % ») fait partie du nom, ce n'est pas une quantité.
+
+const UNITE = /^(%|m?l\b|ml\b|cl\b|mg\b|g\b|µg\b|mcg\b|ui\b|cm\b|mm\b|ch\b|fr\b|gauge\b|mmol\b|meq\b|kg\b|°)/i;
+const PUCE = /^\s*(?:[-–•*·▪►]|\d+[.)](?=\s))\s*/;
+
+const simplifier = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+
+/**
+ * Lit une ligne. Rend null (ligne vide), { separateur: true, nom } ou
+ * { nom, quantite, quantiteMin?, facultatif?, peremption? } — peremption n'est présent que si la ligne le dit.
+ */
+function lireLigne(ligne) {
+  let t = String(ligne || '').replace(/\u00a0/g, ' ');
+  // Tableau collé : « nom<tab>quantité » (les autres colonnes sont ignorées).
+  let qteColonne = null;
+  if (t.includes('\t')) {
+    const cols = t.split('\t').map((x) => x.trim()).filter(Boolean);
+    const iQte = cols.findIndex((x, i) => i > 0 && /^(≥|>=)?\s*\d+\s*\+?$/.test(x));
+    if (iQte > 0) { qteColonne = cols[iQte]; t = cols.slice(0, iQte).join(' '); } else t = cols.join(' ');
+  }
+  t = t.trim();
+  if (!t) return null;
+  if (/^#+/.test(t)) { const nom = t.replace(/^#+\s*/, '').trim(); return nom ? { separateur: true, nom } : null; }
+  t = t.replace(PUCE, '').trim();
+  if (/^[^:]+:\s*$/.test(t) && !/\d+\s*:\s*$/.test(t)) return { separateur: true, nom: t.replace(/\s*:\s*$/, '') };
+
+  const art = {};
+  const drapeau = (re, cle) => { if (re.test(t)) { art[cle] = true; t = t.replace(re, ' ').trim(); } };
+  drapeau(/\s*\((?:fac|facultatif|option(?:nel)?)\)\s*$|\s+\?$|\s+facultatif$/i, 'facultatif');
+  drapeau(/\s*\((?:per|pér|péremption|peremption|date)\)\s*$|\s+\*$/i, 'peremption');
+  drapeau(/\s*\((?:fac|facultatif|option(?:nel)?)\)\s*$|\s+\?$|\s+facultatif$/i, 'facultatif');
+
+  let qte = null; let min = false;
+  const lire = (texte) => {
+    const m = /^(≥|>=|min\.?)?\s*(\d+)\s*(\+)?$/i.exec(texte.trim());
+    if (!m) return false;
+    qte = m[2]; min = Boolean(m[1] || m[3]); return true;
+  };
+  if (qteColonne) lire(qteColonne);
+  let m;
+  if (qte === null && (m = /^(≥|>=|min\.?\s*)?\s*(\d+)\s*(\+)?\s*(?:[x×*]\s+|[x×]\s*(?=\D)|\s+)(.+)$/i.exec(t)) && !UNITE.test(m[4]) && /[A-Za-zÀ-ÿ]/.test(m[4][0])) {
+    qte = m[2]; min = Boolean(m[1] || m[3]); t = m[4];
+  } else if (qte === null && (m = /^(.+?)\s*(?:[x×]\s*(≥|>=)?\s*(\d+)\s*(\+)?|\(\s*(≥|>=)?\s*(\d+)\s*(\+)?\s*\))$/i.exec(t))) {
+    qte = m[3] || m[6]; min = Boolean(m[2] || m[4] || m[5] || m[7]); t = m[1];
+  } else if (qte === null && (m = /^(.+?)\s*[:–-]\s*(≥|>=)?\s*(\d+)\s*(\+)?$/.exec(t))) {
+    qte = m[3]; min = Boolean(m[2] || m[4]); t = m[1];
+  }
+  const nom = t.replace(/\s+/g, ' ').trim();
+  if (!nom) return null;
+  return { nom, quantite: qte === null ? '' : String(Number(qte)), ...(min ? { quantiteMin: true } : {}), ...art };
+}
+
+/** Lit un texte collé (une ligne par article) ; les lignes vides sont sautées. */
+const lireListe = (texte) => String(texte || '').split(/\r?\n/).map(lireLigne).filter(Boolean);
+
+/**
+ * Complète un article lu avec la dotation pharmacie et les choix par défaut :
+ * produit connu de la base → péremption suivie, quantité = stock mini si la ligne n'en donne pas.
+ * produits : [{ nom, stockMini }] ; peremption : réglage par défaut de la saisie rapide.
+ */
+function completerArticle(lu, { produits = [], peremption = false } = {}) {
+  if (!lu || lu.separateur) return lu;
+  const p = produits.find((x) => simplifier(x.nom) === simplifier(lu.nom));
+  const quantite = lu.quantite || (p && p.stockMini > 0 ? String(p.stockMini) : '1');
+  return { ...lu, nom: p ? p.nom : lu.nom, quantite, peremption: lu.peremption ?? (p ? true : peremption) };
+}
+
+/** Déplace l'élément d'identifiant id à la place de celui d'identifiant vers (glisser-déposer). Rend true si l'ordre change. */
+function deplacerVers(liste, id, vers) {
+  const i = liste.findIndex((x) => x.id === id);
+  const j = liste.findIndex((x) => x.id === vers);
+  if (i < 0 || j < 0 || i === j) return false;
+  const [x] = liste.splice(i, 1);
+  liste.splice(j, 0, x);
+  return true;
+}
+
+/**
+ * Suggestions de noms pour ce qui est en cours de frappe : chaque mot tapé doit commencer un mot du nom
+ * (« cath 18 » → « CATHETER IV 18G »), accents et casse ignorés. La quantité tapée devant est ignorée.
+ */
+function chercher(noms, saisie, max = 8) {
+  const lu = lireLigne(saisie);
+  if (!lu || lu.separateur) return [];
+  const mots = simplifier(lu.nom).split(' ').filter(Boolean);
+  if (!mots.length) return [];
+  const debut = mots[0];
+  return noms
+    .map((n) => ({ n, mots: simplifier(n).split(/[\s/()\-,.]+/).filter(Boolean) }))
+    .filter((x) => mots.every((m) => x.mots.some((w) => w.startsWith(m))))
+    .sort((a, b) => (b.mots[0].startsWith(debut) - a.mots[0].startsWith(debut)) || a.n.localeCompare(b.n, 'fr'))
+    .slice(0, max).map((x) => x.n);
+}
+
 // ===== js/arbre.js =====
 // Arbre récursif de contenants. Repris de MySMUR (enfants, chemin, descendants, primaireDe, bilan,
 // articleIncomplet, remonterApresValidation), sans les modules propres à MySMUR (ambulancier, désarmement,
@@ -936,6 +1068,34 @@ function alertesPeremption(arbre, racines, ctx) {
     if (p.niveau === 'perime' || p.niveau === 'proche') alertes.push({ c, a, date, p, jours: p.jours });
   })));
   return alertes.sort((x, y) => x.jours - y.jours);
+}
+
+/**
+ * Contenant scellable trouvé scellé (repris de MySMUR) : sa vérification et celle de tout ce qu'il contient
+ * sont validées sur la base de la dernière réalisée (mêmes manquants, quantités attendues, dates connues).
+ * Sans vérification antérieure, le contenu est réputé complet. Les listes déjà vérifiées sur la période sont laissées.
+ * Rend [{ contenant, articles, manquants, remarque }] ; avecPer : relever les dates (droit aux péremptions).
+ */
+function verifsParScelle(arbre, c, ctx, avecPer = true) {
+  const { etat, aujourdhui, periodicite = 1 } = ctx;
+  return arbre.descendants(c.id)
+    .filter((d) => aCocher(d).length && !arbre.dansUnModele(d.id) && !verifEnCours(etat.verifs[d.id], aujourdhui, periodicite))
+    .map((d) => {
+      const derniere = etat.verifs[d.id];
+      const absents = new Set(derniere ? (derniere.manquants || []).map((m) => m.id) : []);
+      const articles = aCocher(d).map((a) => {
+        const att = attendue(a);
+        return {
+          id: a.id, nom: a.nom, ok: !absents.has(a.id), ...(a.facultatif ? { facultatif: true } : {}),
+          ...(att !== null ? { attendu: att, quantite: absents.has(a.id) ? 0 : att, ...(a.quantiteMin ? { min: true } : {}) } : {}),
+          ...(suiviPeremption(a) && avecPer ? { peremption: datePeremption(etat, d.id, a.id) } : {}),
+        };
+      });
+      const remarque = derniere && derniere.date
+        ? `Scellé : validé sur la base de la vérification du ${new Date(derniere.date).toLocaleDateString('fr-FR')} (${derniere.agent}).`
+        : 'Scellé : aucune vérification antérieure, réputé complet.';
+      return { contenant: d, articles, manquants: articles.filter(articleIncomplet), remarque };
+    });
 }
 
 // ===== js/types.js =====
@@ -2010,7 +2170,7 @@ function choisirDansBibliotheque(options = {}) {
 // des péremptions, historique et réglages.
 
 
-const VERSION = '0.9.0';
+const VERSION = '0.10.0';
 const QUALITES = ['Infirmier', 'Médecin', 'Sapeur-pompier', 'Pharmacien', 'Autre'];
 
 let structure; let etat; let brouillons; let agent; let prefs; let arbre;
@@ -2019,6 +2179,9 @@ let demandesEnAttente = 0; // administrateurs : demandes d'accès à traiter
 let infosInscription = null; // centres et fonctions proposés dans le formulaire de demande
 let listeComptes = null; // écran Comptes (administrateurs)
 let gestion = false;
+let ouverts = new Set(); // contenants scellables déclarés « ouverts » pendant cette visite : on fait la vérification
+let perRapide = false; // saisie rapide : péremption cochée par défaut pour les articles hors dotation pharmacie
+let dernierRetire = null; // { contenant, article, index } : pour « Annuler » après une suppression d'article
 let aPoser = ''; // gestion : « g:<sous-contenant> » (gommette) ou « f:<clé de vue> » (flèche) à poser sur la photo
 const vueActive = new Map(); // contenant → clé de la vue affichée (comme MySMUR)
 let filtrePer = 'tout'; // péremptions : tout, vecteurs, lieux, mobiles
@@ -2063,7 +2226,12 @@ function demarrer() {
   zone.addEventListener('click', surClic);
   zone.addEventListener('change', surChangement);
   zone.addEventListener('submit', surEnvoi);
-  zone.addEventListener('input', (ev) => { if (ev.target.dataset.act === 'pharma-recherche') filtrerProduits(ev.target.value); });
+  zone.addEventListener('input', (ev) => {
+    if (ev.target.dataset.act === 'pharma-recherche') filtrerProduits(ev.target.value);
+    if (ev.target.dataset.act === 'rapide') majSuggestions(ev.target);
+  });
+  zone.addEventListener('keydown', surTouche);
+  zone.addEventListener('pointerdown', surPoignee);
   document.getElementById('bouton-gestion').addEventListener('click', () => { gestion = !gestion; confirmer = ''; rendre({ garder: true }); });
   document.getElementById('bouton-menu').addEventListener('click', () => basculerMenu(!menuOuvert));
   document.getElementById('voile').addEventListener('click', () => basculerMenu(false));
@@ -2354,7 +2522,7 @@ function carte(c, ctxC) {
   const cat = CATEGORIES[c.categorie] && c.categorie !== 'primaire' ? `<span class="cat">${e(CATEGORIES[c.categorie].nom)}</span>` : '';
   return `<a class="carte ${b.classe}${vignetteDe(c) ? ' avec-photo' : ''}" href="#inv=${c.id}">
     ${vignetteDe(c) ? `<img class="vignette" data-photo="${e(vignetteDe(c))}" alt="">` : ''}
-    <span class="carte-titre">${e(c.nom) || '<em>Sans nom</em>'} ${cat}</span>
+    <span class="carte-titre">${e(c.nom) || '<em>Sans nom</em>'} ${cat}${c.scellable ? ' <span class="cat">🔒 Scellable</span>' : ''}</span>
     <span class="carte-etat">${texteEtat(b)}</span>
     ${b.total ? `<span class="barre"><span style="width:${pct}%"></span></span>` : ''}
     ${badges(b)}
@@ -2363,7 +2531,7 @@ function carte(c, ctxC) {
 
 function blocAvis() {
   if (!avis) return '';
-  const h = `<p class="avis ${avis.type || ''}" role="status">${e(avis.texte)}</p>`;
+  const h = `<p class="avis ${avis.type || ''}" role="status">${e(avis.texte)}${avis.annuler ? ` <button type="button" class="lien-bouton" data-act="${avis.annuler}">Annuler</button>` : ''}</p>`;
   avis = null;
   return h;
 }
@@ -2638,23 +2806,77 @@ function ligneArticle(c, a, b, seuil) {
   </li>`;
 }
 
-function ligneEdition(a, i, n) {
-  const fleches = `<button type="button" class="mini" data-act="art-monter" data-art="${a.id}" ${i === 0 ? 'disabled' : ''} aria-label="Monter">↑</button>
-    <button type="button" class="mini" data-act="art-descendre" data-art="${a.id}" ${i === n - 1 ? 'disabled' : ''} aria-label="Descendre">↓</button>
-    <button type="button" class="mini danger" data-act="art-suppr" data-art="${a.id}" aria-label="Supprimer">✕</button>`;
+const puce = (act, a, cle, texte, titre) => `<label class="puce" title="${titre}"><input type="checkbox" data-act="${act}" data-art="${a.id}" ${a[cle] ? 'checked' : ''}><span>${texte}</span></label>`;
+
+function ligneEdition(a) {
+  const poignee = `<button type="button" class="poignee" data-act="art-glisser" data-art="${a.id}" aria-label="Déplacer ${e(a.nom)} (glisser, ou flèches haut/bas)" title="Glisser pour déplacer">⠿</button>`;
+  const suppr = `<button type="button" class="mini danger" data-act="art-suppr" data-art="${a.id}" aria-label="Supprimer ${e(a.nom)}">✕</button>`;
   if (a.separateur) {
-    return `<li class="edition sep-edition"><input data-act="art-nom" data-art="${a.id}" value="${e(a.nom)}" aria-label="Intertitre" placeholder="Intertitre"><span class="outils">${fleches}</span></li>`;
+    return `<li class="edition sep-edition" data-art-li="${a.id}">${poignee}<input class="ed-nom" data-act="art-nom" data-art="${a.id}" value="${e(a.nom)}" aria-label="Intertitre" placeholder="Intertitre" enterkeyhint="next">${suppr}</li>`;
   }
-  return `<li class="edition">
-    <input class="ed-nom" data-act="art-nom" data-art="${a.id}" value="${e(a.nom)}" aria-label="Article" placeholder="Article" list="catalogue-pharma">
-    <input class="ed-qte" data-act="art-qte" data-art="${a.id}" value="${e(a.quantite)}" aria-label="Quantité" placeholder="Qté">
-    <span class="options">
-      <label><input type="checkbox" data-act="art-per" data-art="${a.id}" ${a.peremption ? 'checked' : ''}> Péremption</label>
-      <label><input type="checkbox" data-act="art-min" data-art="${a.id}" ${a.quantiteMin ? 'checked' : ''}> Minimum</label>
-      <label><input type="checkbox" data-act="art-fac" data-art="${a.id}" ${a.facultatif ? 'checked' : ''}> Facultatif</label>
-    </span>
-    <span class="outils">${fleches}</span>
+  return `<li class="edition" data-art-li="${a.id}">${poignee}
+    <input class="ed-nom" data-act="art-nom" data-art="${a.id}" value="${e(a.nom)}" aria-label="Article" placeholder="Article" list="catalogue-pharma" enterkeyhint="next">
+    ${suppr}
+    <span class="options"><label class="ed-qte-l"><input class="ed-qte" data-act="art-qte" data-art="${a.id}" value="${e(a.quantite)}" aria-label="Quantité de ${e(a.nom)}" placeholder="Qté" inputmode="numeric" enterkeyhint="next"></label>${puce('art-per', a, 'peremption', 'Péremption', 'Date de péremption à relever')}${puce('art-min', a, 'quantiteMin', '≥ Min.', 'La quantité est un minimum')}${puce('art-fac', a, 'facultatif', 'Facultatif', 'Absence non comptée comme manquant')}</span>
   </li>`;
+}
+
+function blocSaisieRapide() {
+  return `<form class="saisie-rapide" data-form="art-rapide" autocomplete="off">
+      <div class="ligne-rapide">
+        <input name="ligne" data-act="rapide" placeholder="Ajouter : ex. 2 Cathéter 18G" aria-label="Ajouter un article" enterkeyhint="done" autocapitalize="sentences">
+        <button class="bouton principal">Ajouter</button>
+      </div>
+      <ul class="suggestions" id="suggestions" role="listbox" hidden></ul>
+      <label class="puce"><input type="checkbox" data-act="rapide-per" ${perRapide ? 'checked' : ''}><span>Péremption par défaut</span></label>
+    </form>
+    <details class="aide-saisie"><summary>Astuces de saisie</summary>
+      <ul>
+        <li>Tapez le début des mots : « cath 18 » propose les produits de la dotation pharmacie. Un produit de la dotation est suivi en péremption.</li>
+        <li>Quantité devant ou derrière : « 2 Garrot », « Garrot x2 ». Minimum : « ≥10 Compresses » ou « 10+ Compresses ».</li>
+        <li>« Ciseaux (fac) » : facultatif. « Lampe * » : avec péremption.</li>
+        <li>« # Cathéters » ou « Cathéters : » : intertitre.</li>
+        <li>Glissez la poignée ⠿ pour changer l'ordre.</li>
+      </ul>
+    </details>
+    <details class="coller-liste"><summary>Coller une liste (une ligne par article)</summary>
+      <form data-form="art-liste">
+        <textarea name="liste" rows="6" placeholder="# Cathéters&#10;2 Cathéter 14G&#10;2 Cathéter 18G&#10;# Solutés&#10;NaCl 0,9 % 250 mL x2"></textarea>
+        <button class="bouton">Ajouter la liste</button>
+      </form>
+    </details>`;
+}
+
+function produitsCatalogue() { return produitsDe(lignesPharmacie()); }
+
+/** Ajoute les articles lus à la fin du contenant ; rend le nombre d'articles (hors intertitres) ajoutés. */
+function ajouterArticles(c, lus) {
+  const produits = produitsCatalogue();
+  const nouveaux = lus.map((x) => completerArticle(x, { produits, peremption: perRapide }))
+    .map((x) => (x.separateur ? { id: nouvelId(), nom: x.nom, separateur: true } : { id: nouvelId(), ...x }));
+  if (!nouveaux.length) return 0;
+  c.articles.push(...nouveaux);
+  enregistrer(c);
+  return nouveaux.filter((x) => !x.separateur).length;
+}
+
+function majSuggestions(champ) {
+  const ul = document.getElementById('suggestions');
+  if (!ul) return;
+  const noms = chercher(catalogue(lignesPharmacie()), champ.value);
+  ul.innerHTML = noms.map((n) => `<li role="option"><button type="button" data-act="suggestion" data-nom="${e(n)}">${e(n)}</button></li>`).join('');
+  ul.hidden = !noms.length;
+}
+
+function choisirSuggestion(nom) {
+  const champ = zone.querySelector('[data-act="rapide"]');
+  if (!champ) return;
+  const lu = lireLigne(champ.value);
+  const avant = lu && !lu.separateur && lu.quantite ? `${lu.quantiteMin ? '≥' : ''}${lu.quantite} ` : '';
+  champ.value = `${avant}${nom}`;
+  majSuggestions(champ);
+  const ul = document.getElementById('suggestions'); if (ul) ul.hidden = true;
+  champ.focus();
 }
 
 function outilsContenant(c) {
@@ -2674,6 +2896,7 @@ function outilsContenant(c) {
       <option value="" ${!c.categorie ? 'selected' : ''}>Poche, compartiment</option>
       <option value="immobile" ${c.categorie === 'immobile' ? 'selected' : ''}>Fixe (coffre, tiroir, placard)</option>
       <option value="mobile" ${c.categorie === 'mobile' ? 'selected' : ''}>Mobile (sac, ampoulier)</option></select></label>
+    <label class="option-ligne"><input type="checkbox" data-act="c-scel" ${c.scellable ? 'checked' : ''}> Scellable : fermé par un scellé une fois vérifié</label>
     <label>Déplacer dans <select data-act="c-parent"><option value="">— garder ici —</option>${parentsPossibles.map((x) => `<option value="${x.id}">${e(x.nom)}</option>`).join('')}</select></label>`}
     <div class="actions">
       <button type="button" class="bouton" data-act="c-monter" ${i <= 0 ? 'disabled' : ''}>Monter</button>
@@ -2957,9 +3180,10 @@ function ecranInventaire(id) {
   if (gestion) {
     liste = `<section class="panneau">
       <h2>Liste du contenant</h2>
-      <ul class="liste">${c.articles.map((a, i) => ligneEdition(a, i, c.articles.length)).join('')}</ul>
+      ${c.articles.length ? '' : '<p class="aide">Liste vide : tapez les articles un par un ci-dessous (Entrée pour ajouter), ou collez une liste.</p>'}
+      <ul class="liste liste-edition">${c.articles.map((a) => ligneEdition(a)).join('')}</ul>
       <datalist id="catalogue-pharma">${catalogue(lignesPharmacie()).map((n) => `<option value="${e(n)}">`).join('')}</datalist>
-      <div class="actions"><button type="button" class="bouton" data-act="art-ajout">+ Article</button><button type="button" class="bouton" data-act="art-sep">+ Intertitre</button></div>
+      ${blocSaisieRapide()}
     </section>`;
   } else if (estType && articles.length) {
     liste = `<section class="panneau"><h2>Liste du type</h2><ul class="liste">${c.articles.map((a) => (a.separateur ? `<li class="sep">${e(a.nom)}</li>`
@@ -2983,10 +3207,12 @@ function ecranInventaire(id) {
       ${b.remarques.length ? `<details><summary>${pluriel(b.remarques.length, 'remarque')}</summary><ul>${b.remarques.map((r) => `<li>« ${e(r.texte)} » (${e(r.agent)}, <a href="#inv=${r.ou}">${e(arbre.cheminNoms(r.ou))}</a>)</li>`).join('')}</ul></details>` : ''}
     </div>` : ''}
     ${estType ? blocType(c) : blocExemplaire(c)}
+    ${!estType && !gestion && c.scellable && b.total && !b.complet && !ouverts.has(c.id) ? blocQuestionScelle(c) : ''}
     ${blocPhoto(c, cx)}
+    ${gestion ? liste : ''}
     ${gestion ? outilsContenant(c) : ''}
     ${enfants.length ? `<div class="grille">${enfants.map((x) => carte(x, cx)).join('')}</div>` : ''}
-    ${liste}
+    ${gestion ? '' : liste}
     ${!enfants.length && !articles.length && !gestion ? '<p class="aide">Ce contenant est vide. Appuyez sur « Modifier » pour ajouter des sous-contenants ou une liste.</p>' : ''}`;
 }
 
@@ -3035,6 +3261,41 @@ function valider(c) {
   sauver.etat(etat); sauver.brouillons(brouillons);
   confirmer = '';
   avis = { texte: `« ${c.nom} » vérifié${manquants.length ? ` : ${pluriel(manquants.length, 'manquant')}` : ''}.`, type: manquants.length ? 'attention' : 'ok' };
+  const cible = apresValidation(arbre, c, ctx(c.id));
+  if (cible === c.id) rendre(); else location.hash = `#inv=${cible}`;
+}
+
+// ---------- Contenants scellables (repris de MySMUR) ----------
+
+function blocQuestionScelle(c) {
+  return `<section class="panneau question-scelle">
+    <h2>🔒 Ce contenant est-il scellé ?</h2>
+    <p>Scellé intact : le contenu est complet, sa vérification est validée sur la base de la dernière réalisée. Scellé rompu ou absent : faites la vérification du contenu.</p>
+    <div class="actions">
+      <button type="button" class="bouton principal" data-act="scelle-oui">Oui, scellé intact</button>
+      <button type="button" class="bouton" data-act="scelle-non">Non, il est ouvert</button>
+    </div>
+  </section>`;
+}
+
+function validerScelle(c) {
+  if (!agent) { avis = { texte: 'Indiquez d\'abord votre nom (en haut de l\'accueil ou dans Réglages).', type: 'erreur' }; location.hash = '#'; return; }
+  const liste = verifsParScelle(arbre, c, ctx(c.id), voitPer());
+  const maintenant = new Date().toISOString();
+  for (const x of liste) {
+    const d = x.contenant;
+    const chemin = arbre.cheminNoms(d.id, ' > ');
+    const saisie = { action: 'verifierInventaire', contenant: d.id, centre: arbre.centreDe(d.id), agent: nomAgent(), detail: { chemin, articles: x.articles, remarque: x.remarque, scelle: true } };
+    if (!mettreEnFile(saisie)) { avis = { texte: 'Non enregistré : la mémoire de l\'appareil est pleine.', type: 'erreur' }; sauver.etat(etat); rendre({ garder: true }); return; }
+    const verif = { date: maintenant, agent: nomAgent(), manquants: x.manquants.map((a) => ({ id: a.id, nom: libelleManquant(a) })), remarque: x.remarque, scelle: true };
+    etat.verifs[d.id] = verif;
+    etat.historique.unshift({ id: nouvelId(), contenant: d.id, centre: arbre.centreDe(d.id), chemin, ...verif, nbArticles: x.articles.length });
+    delete brouillons.liste[d.id];
+  }
+  etat.historique = etat.historique.slice(0, 3000);
+  sauver.etat(etat); sauver.brouillons(brouillons);
+  const nbManq = liste.reduce((n, x) => n + x.manquants.length, 0);
+  avis = { texte: `« ${c.nom} » scellé : ${pluriel(liste.length, 'liste validée', 'listes validées')} sur la base de la dernière vérification${nbManq ? `, ${pluriel(nbManq, 'manquant')} déjà connu${nbManq > 1 ? 's' : ''}` : ''}.`, type: nbManq ? 'attention' : 'ok' };
   const cible = apresValidation(arbre, c, ctx(c.id));
   if (cible === c.id) rendre(); else location.hash = `#inv=${cible}`;
 }
@@ -3366,6 +3627,70 @@ function ecranReglages() {
 
 // ---------- Événements ----------
 
+/** Clavier dans la liste en mode Modifier : Entrée passe à la ligne suivante, flèches sur la poignée = déplacer. */
+function surTouche(ev) {
+  const t = ev.target;
+  const act = t.dataset && t.dataset.act;
+  if (act === 'art-glisser' && (ev.key === 'ArrowUp' || ev.key === 'ArrowDown')) {
+    const c = contenantCourant();
+    const i = c ? c.articles.findIndex((a) => a.id === t.dataset.art) : -1;
+    if (i < 0 || !deplacerDansListe(c.articles, i, ev.key === 'ArrowUp' ? -1 : 1)) return;
+    ev.preventDefault(); enregistrer(c);
+    zone.querySelector(`[data-act="art-glisser"][data-art="${t.dataset.art}"]`)?.focus();
+    return;
+  }
+  if (act === 'rapide' && ev.key === 'Escape') { const ul = document.getElementById('suggestions'); if (ul) ul.hidden = true; return; }
+  if (act === 'rapide' && ev.key === 'ArrowDown') { const b = zone.querySelector('#suggestions:not([hidden]) button'); if (b) { ev.preventDefault(); b.focus(); } return; }
+  if (act === 'suggestion' && (ev.key === 'ArrowDown' || ev.key === 'ArrowUp')) {
+    ev.preventDefault();
+    const li = t.closest('li');
+    const autre = ev.key === 'ArrowDown' ? li.nextElementSibling : li.previousElementSibling;
+    if (autre) autre.querySelector('button').focus(); else if (ev.key === 'ArrowUp') zone.querySelector('[data-act="rapide"]')?.focus();
+    return;
+  }
+  if (ev.key === 'Enter' && (act === 'art-nom' || act === 'art-qte')) {
+    ev.preventDefault();
+    t.blur(); // enregistre la ligne (événement change)
+    const lignes = [...zone.querySelectorAll('.liste-edition [data-act="art-nom"]')];
+    const suivant = lignes[lignes.indexOf(t.closest('li').querySelector('[data-act="art-nom"]')) + 1];
+    (suivant || zone.querySelector('[data-act="rapide"]'))?.focus();
+  }
+}
+
+/** Glisser-déposer d'un article par sa poignée (doigt ou souris). */
+function surPoignee(ev) {
+  const poignee = ev.target.closest('[data-act="art-glisser"]');
+  if (!poignee || !gestion) return;
+  const c = contenantCourant();
+  const li = poignee.closest('li');
+  const ul = li && li.parentElement;
+  if (!c || !ul) return;
+  ev.preventDefault();
+  // Écoute sur le document : déplacer la ligne dans le DOM ferait perdre la capture du pointeur.
+  li.classList.add('glisse'); document.body.classList.add('glisse-en-cours');
+  const bouger = (e2) => {
+    const sous = document.elementFromPoint(e2.clientX, e2.clientY)?.closest('.liste-edition > li');
+    if (!sous || sous === li || sous.parentElement !== ul) return;
+    const r = sous.getBoundingClientRect();
+    ul.insertBefore(li, e2.clientY > r.top + r.height / 2 ? sous.nextSibling : sous);
+  };
+  const lacher = () => {
+    document.removeEventListener('pointermove', bouger);
+    document.removeEventListener('pointerup', lacher);
+    document.removeEventListener('pointercancel', lacher);
+    li.classList.remove('glisse'); document.body.classList.remove('glisse-en-cours');
+    const ordre = [...ul.children].map((x) => x.dataset.artLi);
+    const avant = c.articles.map((a) => a.id);
+    if (ordre.join() === avant.join()) return;
+    const parId = new Map(c.articles.map((a) => [a.id, a]));
+    c.articles = ordre.map((id) => parId.get(id)).filter(Boolean);
+    enregistrer(c);
+  };
+  document.addEventListener('pointermove', bouger);
+  document.addEventListener('pointerup', lacher);
+  document.addEventListener('pointercancel', lacher);
+}
+
 function contenantCourant() { const r = route(); return r.ecran === 'inv' ? arbre.contenant(r.id) : null; }
 
 function surClic(ev) {
@@ -3376,6 +3701,8 @@ function surClic(ev) {
   const c = contenantCourant();
   const idA = cible.dataset.art;
   if (act === 'valider' && c) return valider(c);
+  if (act === 'scelle-oui' && c) return validerScelle(c);
+  if (act === 'scelle-non' && c) { ouverts.add(c.id); rendre({ garder: true }); return; }
   if (act === 'imprimer') return window.print();
   if (act === 'exporter') return telecharger();
   if (act === 'per-filtre') { filtrePer = cible.dataset.valeur; rendre({ garder: true }); return; }
@@ -3465,17 +3792,24 @@ function surClic(ev) {
     location.hash = parent ? `#inv=${parent}` : '#';
     return;
   }
-  if (act === 'art-ajout' || act === 'art-sep') {
-    c.articles.push(act === 'art-sep' ? { id: nouvelId(), nom: '', separateur: true } : { id: nouvelId(), nom: '', quantite: '1', peremption: false });
-    enregistrer(c);
-    const champs = zone.querySelectorAll('[data-act="art-nom"]');
-    champs[champs.length - 1]?.focus();
+  if (act === 'suggestion') { choisirSuggestion(cible.dataset.nom); return; }
+  if (act === 'art-annuler') {
+    const r = dernierRetire;
+    dernierRetire = null;
+    if (r && r.contenant === c.id && !c.articles.some((x) => x.id === r.article.id)) {
+      c.articles.splice(Math.min(r.index, c.articles.length), 0, r.article);
+      avis = { texte: `« ${r.article.nom || 'Intertitre'} » remis.`, type: 'ok' };
+      enregistrer(c);
+    }
     return;
   }
   const i = c.articles.findIndex((a) => a.id === idA);
-  if (act === 'art-monter' && deplacerDansListe(c.articles, i, -1)) return enregistrer(c);
-  if (act === 'art-descendre' && deplacerDansListe(c.articles, i, 1)) return enregistrer(c);
-  if (act === 'art-suppr' && i >= 0) { c.articles.splice(i, 1); enregistrer(c); }
+  if (act === 'art-suppr' && i >= 0) {
+    const [retire] = c.articles.splice(i, 1);
+    dernierRetire = { contenant: c.id, article: retire, index: i };
+    avis = { texte: `« ${retire.nom || 'Ligne vide'} » retiré.`, type: 'ok', annuler: 'art-annuler' };
+    enregistrer(c);
+  }
 }
 
 function surChangement(ev) {
@@ -3506,6 +3840,7 @@ function surChangement(ev) {
   if (!c) return;
   if (act === 'photo') { const f = t.files[0]; t.value = ''; prendrePhoto(c, f); return; }
   if (act === 'vignette') { const f = t.files[0]; t.value = ''; prendrePhoto(c, f, 'vignette'); return; }
+  if (act === 'rapide-per') { perRapide = t.checked; return; }
   if (act === 'pose-choix') { aPoser = t.value; rendre({ garder: true }); return; }
   if (act === 'vue-nom') { majVue(c, vueCourante(c).cle, { nom: t.value.trim().slice(0, 40) }); enregistrer(c); return; }
   if (act === 'gom-texte') {
@@ -3540,6 +3875,7 @@ function surChangement(ev) {
   // Gestion
   if (act === 'c-nom') { c.nom = t.value.trim(); enregistrer(c, false); return; }
   if (act === 'c-cat') { c.categorie = t.value; enregistrer(c, false); return; }
+  if (act === 'c-scel') { if (t.checked) c.scellable = true; else delete c.scellable; enregistrer(c); return; }
   if (act === 'c-lieu') { if (t.value) c.lieu = true; else delete c.lieu; enregistrer(c); return; }
   if (act === 'c-centre') { c.centre = t.value; enregistrer(c); return; }
   if (act === 'c-parent' && t.value) {
@@ -3622,6 +3958,23 @@ function surEnvoi(ev) {
       sauver.structure(structure); sauver.prefs(prefs);
       mettreEnFile({ action: 'enregistrerCentre', centre: structure.centres[id] });
       avis = { texte: `Centre « ${nom} » ajouté.`, type: 'ok' }; rendre(); break;
+    }
+    case 'art-rapide': {
+      const c = contenantCourant();
+      if (!c || !peutModifier()) return;
+      const lu = lireLigne(donnees.ligne);
+      if (!lu) return;
+      ajouterArticles(c, [lu]);
+      const champ = zone.querySelector('[data-act="rapide"]');
+      if (champ) { champ.focus({ preventScroll: true }); champ.scrollIntoView({ block: 'center' }); }
+      break;
+    }
+    case 'art-liste': {
+      const c = contenantCourant();
+      if (!c || !peutModifier()) return;
+      const n = ajouterArticles(c, lireListe(donnees.liste));
+      if (n) { avis = { texte: `${pluriel(n, 'article')} ajouté${n > 1 ? 's' : ''}.`, type: 'ok' }; rendre({ garder: true }); }
+      break;
     }
     case 'majper': majPeremption(f.dataset.c, f.dataset.a, String(donnees.date || '')); break;
     case 'pharma-lire': if (peutModifier()) lirePharmaSap(String(donnees.texte || '')); break;
