@@ -6,7 +6,7 @@
 //   « ≥10 Compresses », « 10+ Compresses », « min 10 Compresses » → quantité minimale 10
 //   « Ciseaux (fac) », « Ciseaux ? »  → facultatif
 //   « Lampe (per) », « Lampe * »     → suivi en péremption
-//   « # Cathéters », « Cathéters : », « CATHÉTERS : » → intertitre
+//   « # Cathéters », « Cathéters : », « CATHÉTERS : » → intertitre ; « --- » → séparation sans titre
 // Un nombre suivi d'une unité (« 10 mL », « 5 % ») fait partie du nom, ce n'est pas une quantité.
 
 const UNITE = /^(%|m?l\b|ml\b|cl\b|mg\b|g\b|µg\b|mcg\b|ui\b|cm\b|mm\b|ch\b|fr\b|gauge\b|mmol\b|meq\b|kg\b|°)/i;
@@ -29,6 +29,7 @@ export function lireLigne(ligne) {
   }
   t = t.trim();
   if (!t) return null;
+  if (/^(-{3,}|_{3,}|={3,}|\*{3,})$/.test(t)) return { separateur: true, nom: '' }; // « --- » : séparation sans titre
   if (/^#+/.test(t)) { const nom = t.replace(/^#+\s*/, '').trim(); return nom ? { separateur: true, nom } : null; }
   t = t.replace(PUCE, '').trim();
   if (/^[^:]+:\s*$/.test(t) && !/\d+\s*:\s*$/.test(t)) return { separateur: true, nom: t.replace(/\s*:\s*$/, '') };

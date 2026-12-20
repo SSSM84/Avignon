@@ -319,7 +319,7 @@ const vueDeArticle = (c, a) => (a.vue && (a.vue === VUE_PRINCIPALE || (c.vues ||
  * rattachés à cette vue et ceux qui ne le sont à aucune. Un intertitre sans vue n'apparaît que s'il lui reste un article.
  * Contenant à une seule vue : toute la liste.
  */
-export function articlesDeVue(c, cle) {
+export function articlesDeVue(c, cle, { tousIntertitres = false } = {}) {
   const articles = c.articles || [];
   if (!(c.vues && c.vues.length)) return articles;
   const k = cleVueArticle(cle);
@@ -327,6 +327,7 @@ export function articlesDeVue(c, cle) {
   return articles.filter((a, i) => {
     if (!a.separateur) return garde(a);
     if (vueDeArticle(c, a)) return garde(a);
+    if (tousIntertitres) return true; // mode Modifier : un intertitre qu'on vient d'ajouter reste visible
     for (let j = i + 1; j < articles.length && !articles[j].separateur; j += 1) if (garde(articles[j])) return true;
     return false;
   });

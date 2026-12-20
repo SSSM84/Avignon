@@ -20,7 +20,7 @@ import {
   exemplairesReels, racineExemplaire, LIBELLES,
 } from './types.js';
 
-export const VERSION = '0.11.0';
+export const VERSION = '0.11.1';
 const QUALITES = ['Infirmier', 'Médecin', 'Sapeur-pompier', 'Pharmacien', 'Autre'];
 
 let structure; let etat; let brouillons; let agent; let prefs; let arbre;
@@ -646,7 +646,7 @@ function articleDuJour(c, a, b) {
 const libelleManquant = (a) => (a.ok && a.attendu !== undefined ? `${a.nom} (${texteQuantite(a.quantite, a.attendu, a.min)})` : a.nom);
 
 function ligneArticle(c, a, b, seuil) {
-  if (a.separateur) return `<li class="sep">${e(a.nom)}</li>`;
+  if (a.separateur) return `<li class="sep${a.nom ? '' : ' sep-vide'}" ${a.nom ? '' : 'aria-hidden="true"'}>${e(a.nom)}</li>`;
   const att = attendue(a);
   const coche = Boolean(b.coches[a.id]);
   const art = articleDuJour(c, a, b);
@@ -686,7 +686,7 @@ function ligneEdition(a, c) {
   const poignee = `<button type="button" class="poignee" data-act="art-glisser" data-art="${a.id}" aria-label="Déplacer ${e(a.nom)} (glisser, ou flèches haut/bas)" title="Glisser pour déplacer">⠿</button>`;
   const suppr = `<button type="button" class="mini danger" data-act="art-suppr" data-art="${a.id}" aria-label="Supprimer ${e(a.nom)}">✕</button>`;
   if (a.separateur) {
-    return `<li class="edition sep-edition" data-art-li="${a.id}">${poignee}<input class="ed-nom" data-act="art-nom" data-art="${a.id}" value="${e(a.nom)}" aria-label="Intertitre" placeholder="Intertitre" enterkeyhint="next">${suppr}${choixVue(a, c) ? `<span class="options">${choixVue(a, c)}</span>` : ''}</li>`;
+    return `<li class="edition sep-edition${a.nom ? '' : ' sans-titre'}" data-art-li="${a.id}">${poignee}<input class="ed-nom" data-act="art-nom" data-art="${a.id}" value="${e(a.nom)}" aria-label="Intertitre" placeholder="Séparation (titre facultatif)" enterkeyhint="next">${suppr}${choixVue(a, c) ? `<span class="options">${choixVue(a, c)}</span>` : ''}</li>`;
   }
   return `<li class="edition" data-art-li="${a.id}">${poignee}
     <input class="ed-nom" data-act="art-nom" data-art="${a.id}" value="${e(a.nom)}" aria-label="Article" placeholder="Article" list="catalogue-pharma" enterkeyhint="next">
@@ -702,6 +702,10 @@ function blocSaisieRapide(c) {
         <button class="bouton principal">Ajouter</button>
       </div>
       <ul class="suggestions" id="suggestions" role="listbox" hidden></ul>
+      <div class="actions ajout-sep">
+        <button type="button" class="bouton petit" data-act="art-sep" data-titre="1">＋ Intertitre</button>
+        <button type="button" class="bouton petit" data-act="art-sep">＋ Séparation</button>
+      </div>
       <div class="options-rapide"><label class="puce"><input type="checkbox" data-act="rapide-per" ${perRapide ? 'checked' : ''}><span>Péremption par défaut</span></label>
       ${c && vuesDe(c).length > 1 ? `<label class="puce"><input type="checkbox" data-act="rapide-vue" ${rattacherVue ? 'checked' : ''}><span>Rattacher à « ${e(vueCourante(c).nom)} »</span></label>` : ''}</div>
     </form>
@@ -710,7 +714,7 @@ function blocSaisieRapide(c) {
         <li>Tapez le début des mots : « cath 18 » propose les produits de la dotation pharmacie. Un produit de la dotation est suivi en péremption.</li>
         <li>Quantité devant ou derrière : « 2 Garrot », « Garrot x2 ». Minimum : « ≥10 Compresses » ou « 10+ Compresses ».</li>
         <li>« Ciseaux (fac) » : facultatif. « Lampe * » : avec péremption.</li>
-        <li>« # Cathéters » ou « Cathéters : » : intertitre.</li>
+        <li>« # Cathéters » ou « Cathéters : » : intertitre. « --- » : simple séparation, sans titre.</li>
         <li>Glissez la poignée ⠿ pour changer l'ordre.</li>
       </ul>
     </details>
@@ -1074,12 +1078,12 @@ function ecranInventaire(id) {
       ${c.articles.length ? '' : '<p class="aide">Liste vide : tapez les articles un par un ci-dessous (Entrée pour ajouter), ou collez une liste.</p>'}
       ${vuesDe(c).length > 1 ? `<p class="aide">${toutesLesVues ? 'Articles de toutes les vues.' : `Articles de la vue « ${e(vueCourante(c).nom)} » et de toutes les vues.`}
         <button type="button" class="lien-bouton" data-act="toutes-vues">${toutesLesVues ? 'Seulement la vue active' : 'Voir toutes les vues'}</button></p>` : ''}
-      <ul class="liste liste-edition">${(toutesLesVues ? c.articles : articlesDeVue(c, vueCourante(c).cle)).map((a) => ligneEdition(a, c)).join('')}</ul>
+      <ul class="liste liste-edition">${(toutesLesVues ? c.articles : articlesDeVue(c, vueCourante(c).cle, { tousIntertitres: true })).map((a) => ligneEdition(a, c)).join('')}</ul>
       <datalist id="catalogue-pharma">${catalogue(lignesPharmacie()).map((n) => `<option value="${e(n)}">`).join('')}</datalist>
       ${blocSaisieRapide(c)}
     </section>`;
   } else if (estType && articles.length) {
-    liste = `<section class="panneau"><h2>Liste du type</h2><ul class="liste">${c.articles.map((a) => (a.separateur ? `<li class="sep">${e(a.nom)}</li>`
+    liste = `<section class="panneau"><h2>Liste du type</h2><ul class="liste">${c.articles.map((a) => (a.separateur ? `<li class="sep${a.nom ? '' : ' sep-vide'}">${e(a.nom)}</li>`
       : `<li class="art"><span class="nom">${e(a.nom)} <span class="attendu">× ${a.quantiteMin ? '≥ ' : ''}${e(a.quantite)}</span>${a.peremption ? ' <span class="fac">péremption</span>' : ''}${a.facultatif ? ' <span class="fac">facultatif</span>' : ''}</span></li>`)).join('')}</ul></section>`;
   } else if (articles.length) {
     const vc = vueCourante(c);
@@ -1709,6 +1713,14 @@ function surClic(ev) {
     return;
   }
   if (act === 'suggestion') { choisirSuggestion(cible.dataset.nom); return; }
+  if (act === 'art-sep') {
+    const sep = { id: nouvelId(), nom: '', separateur: true };
+    if (vuesDe(c).length > 1 && rattacherVue) sep.vue = cleVueArticle(vueCourante(c).cle);
+    c.articles.push(sep);
+    enregistrer(c);
+    if (cible.dataset.titre) zone.querySelector(`[data-act="art-nom"][data-art="${sep.id}"]`)?.focus();
+    return;
+  }
   if (act === 'toutes-vues') { toutesLesVues = !toutesLesVues; rendre({ garder: true }); return; }
   if (act === 'tout-cocher') { toutCocher(c); return; }
   if (act === 'art-annuler') {

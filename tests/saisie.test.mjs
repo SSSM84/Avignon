@@ -34,6 +34,8 @@ test('intertitres, puces, tableau collé', () => {
   assert.deepEqual(lireLigne('- 2 Garrot'), { nom: 'Garrot', quantite: '2' });
   assert.deepEqual(lireLigne('Cathéter 18G\t2\tvert'), { nom: 'Cathéter 18G', quantite: '2' });
   assert.equal(lireLigne('   '), null);
+  assert.deepEqual(lireLigne('---'), { separateur: true, nom: '' });
+  assert.deepEqual(lireLigne('_____'), { separateur: true, nom: '' });
   assert.equal(lireListe('# A\n\n2 B\nC x3\n').length, 3);
 });
 

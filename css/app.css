@@ -361,3 +361,6 @@ body.sans-defilement { overflow: hidden; }
 .ed-vue { font: inherit; font-size: .78rem; padding: 2px 6px; border-radius: 999px; border: 1px solid var(--bord); background: var(--surface); color: var(--texte); max-width: 150px; }
 .vue-liste { font-weight: 400; color: var(--doux); font-size: .9em; }
 .autres-vues .lien-bouton { color: var(--bleu); }
+.liste .sep.sep-vide { padding: 0; margin: 10px 0 6px; border-bottom: 2px solid var(--bord); height: 0; }
+.sep-edition.sans-titre .ed-nom { border-style: dashed !important; font-weight: 400 !important; text-transform: none !important; }
+.ajout-sep { margin: 0; gap: 8px; }
