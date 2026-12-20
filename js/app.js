@@ -22,7 +22,7 @@ import {
   exemplairesReels, racineExemplaire, LIBELLES, numeroterExemplaires, estExemplaireNumerote,
 } from './types.js';
 
-export const VERSION = '0.13.2';
+export const VERSION = '0.14.0';
 const QUALITES = ['Infirmier', 'Médecin', 'Sapeur-pompier', 'Pharmacien', 'Autre'];
 
 let structure; let etat; let brouillons; let agent; let prefs; let arbre;
@@ -30,6 +30,10 @@ let session = null; // mode serveur : { jeton, moi: { email, nom, prenom, centre
 let demandesEnAttente = 0; // administrateurs : demandes d'accès à traiter
 let infosInscription = null; // centres et fonctions proposés dans le formulaire de demande
 let listeComptes = null; // écran Comptes (administrateurs)
+let accesEnAttente = 0; // médecins et infirmiers : demandes d'accès temporaire de conducteurs à valider
+let listeAcces = null; // écran Accès conducteurs
+let referents = null; // conducteur sans compte : personnes de garde proposées
+let suiviAcces = null; // minuterie de l'appareil du conducteur qui attend la validation
 let gestion = false;
 let ouverts = new Set(); // contenants scellables déclarés « ouverts » pendant cette visite : on fait la vérification
 let perRapide = false;
@@ -73,6 +77,7 @@ function demarrer() {
   window.addEventListener('hashchange', () => {
     confirmer = ''; menuOuvert = false;
     if (route().ecran === 'comptes') listeComptes = null; // liste relue à chaque visite
+    if (route().ecran === 'acces') listeAcces = null;
     rendre(); window.scrollTo(0, 0);
   });
   window.addEventListener('online', () => { majEntete(); lancerSynchro(); });
@@ -127,15 +132,17 @@ let synchroARelancer = false; // saisie arrivée pendant une synchro : on en ref
 
 function lancerSynchro() {
   if (!avecServeur() || !navigator.onLine || !session) { majEntete(); return; }
+  if (accesFini() && document.getElementById('zone') && route().ecran !== 'accueil') rendre();
   if (synchroEnCours) { synchroARelancer = true; return; }
   synchroEnCours = true;
   let compteChange = false;
-  synchroniser().then(({ donnees, refuses, traductions, moi, demandes }) => {
+  synchroniser().then(({ donnees, refuses, traductions, moi, demandes, acces }) => {
     etatSynchro = { texte: '', erreur: false };
     if (moi && session) {
-      compteChange = JSON.stringify(session.moi) !== JSON.stringify(moi) || demandesEnAttente !== (demandes || 0);
-      session = charger.session() || session; agent = agentDeSession(); demandesEnAttente = demandes || 0;
-      if (compteChange) listeComptes = null;
+      compteChange = JSON.stringify(session.moi) !== JSON.stringify(moi) || demandesEnAttente !== (demandes || 0) || accesEnAttente !== (acces || 0);
+      if ((acces || 0) > accesEnAttente) notifierAcces(acces);
+      session = charger.session() || session; agent = agentDeSession(); demandesEnAttente = demandes || 0; accesEnAttente = acces || 0;
+      if (compteChange) { listeComptes = null; listeAcces = null; }
       if (compteChange && !donnees) rendre({ garder: true });
     }
     if (traductions && Object.keys(traductions).length) {
@@ -169,7 +176,10 @@ function lancerSynchro() {
     const saisie = document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName);
     if (change && !saisie) rendre({ garder: true }); else majEntete();
   }).catch((err) => {
-    if (err instanceof SessionRefusee) { finirSession('Votre session a expiré ou votre compte a été désactivé. Reconnectez-vous.'); return; }
+    if (err instanceof SessionRefusee) {
+      finirSession(session && session.moi.temporaire ? 'Votre accès temporaire est terminé.' : 'Votre session a expiré ou votre compte a été désactivé. Reconnectez-vous.');
+      return;
+    }
     etatSynchro = { texte: `Serveur injoignable (${err.message || err})`, erreur: true }; majEntete();
   }).finally(() => {
     synchroEnCours = false;
@@ -195,12 +205,16 @@ function ouvrirSession(r) {
   // Centre affiché par défaut : celui d'affectation, s'il existe déjà.
   const c = Object.values(structure.centres).find((x) => x.id === r.moi.centre || x.nom.toLowerCase() === r.moi.centre.toLowerCase());
   if (c) { prefs.centre = c.id; sauver.prefs(prefs); }
-  avis = { texte: `Bonjour ${r.moi.prenom}.`, type: 'ok' };
+  // Conducteur : la caserne est celle de sa demande (l'appareil n'a peut-être encore rien reçu du serveur).
+  if (r.moi.temporaire) { prefs.centre = c ? c.id : r.moi.centre; prefs.choisi = true; menuAutoOuvert = true; sauver.prefs(prefs); }
+  avis = { texte: r.moi.temporaire ? `Bonjour ${r.moi.prenom}. Accès aux vérifications jusqu'à ${heure(r.moi.fin)}, validé par ${r.moi.validePar}.` : `Bonjour ${r.moi.prenom}.`, type: 'ok' };
   aller('#'); lancerSynchro();
 }
 
 function finirSession(texte, type = 'erreur') {
-  session = null; agent = null; demandesEnAttente = 0; listeComptes = null; gestion = false;
+  // Accès temporaire terminé ou retiré : ses saisies non envoyées ne doivent pas partir plus tard sous le nom d'un autre compte.
+  if (session && session.moi.temporaire) sauver.file([]);
+  session = null; agent = null; demandesEnAttente = 0; accesEnAttente = 0; listeComptes = null; listeAcces = null; gestion = false;
   sauver.session(null);
   avis = texte ? { texte, type } : null;
   aller('#connexion');
@@ -240,7 +254,12 @@ function ecranConnexion() {
       <label>Mot de passe <input type="password" name="mdp" required autocomplete="current-password"></label>
       <button class="bouton principal">Se connecter</button>
     </form>
-    <nav class="liens"><a class="bouton" href="#demande">Première fois ? Demander un accès</a><a class="bouton" href="#oubli">Mot de passe oublié</a></nav>`;
+    <nav class="liens"><a class="bouton" href="#demande">Première fois ? Demander un accès</a><a class="bouton" href="#oubli">Mot de passe oublié</a></nav>
+    <section class="panneau conducteur-entree">
+      <h2>Conducteur VLM/VLI sans compte</h2>
+      <p class="aide">Demandez au médecin ou à l'infirmier de garde un accès aux vérifications pendant 12 heures.</p>
+      <a class="bouton principal" href="#conducteur">Je suis conducteur VLM/VLI</a>
+    </section>`;
 }
 
 function ecranDemande() {
@@ -323,6 +342,14 @@ function ecranComptes() {
 function blocMonCompte() {
   const m = session.moi;
   const n = charger.file().length;
+  if (m.temporaire) {
+    return `<section class="panneau">
+    <h2>Mon accès temporaire</h2>
+    <p>${e(m.prenom)} ${e(m.nom.toUpperCase())} · ${e(m.fonction)}<br><span class="aide">Vérifications seulement, jusqu'au ${dateHeure(m.fin)} · validé par ${e(m.validePar)}</span></p>
+    ${n ? `<p class="avis erreur">${pluriel(n, 'saisie')} pas encore envoyée${n > 1 ? 's' : ''} : attendez le réseau avant de terminer, sinon ${n > 1 ? 'elles seront perdues' : 'elle sera perdue'}.</p>` : ''}
+    <button type="button" class="bouton danger" data-act="terminer-acces">${confirmer === 'terminer-acces' ? 'Confirmer : terminer mon accès' : 'Terminer mon accès'}</button>
+  </section>`;
+  }
   return `<section class="panneau">
     <h2>Mon compte</h2>
     <p>${e(m.prenom)} ${e(m.nom.toUpperCase())} · ${e(m.fonction)} · ${e(m.centre)}<br><span class="aide">${e(m.email)}${m.admin ? ' · administrateur' : ''} · péremptions ${m.peremptions ? 'autorisées' : 'non autorisées'}</span></p>
@@ -407,6 +434,144 @@ function blocAvis() {
   avis = null;
   return h;
 }
+// ---------- Accès temporaire des conducteurs VLM/VLI sans compte (demande de Louis, 2026-12-20) ----------
+
+const peutValiderAcces = () => Boolean(session && !session.moi.temporaire && (session.moi.admin || ['Médecin', 'Infirmier'].includes(session.moi.fonction)));
+const accesFini = () => Boolean(session && session.moi.temporaire && new Date(session.moi.fin).getTime() < Date.now());
+
+/** Accès échu : plus de vérifications, seulement l'envoi des saisies restées sur l'appareil. */
+function ecranAccesFini() {
+  const n = charger.file().length;
+  return `${blocAvis()}<div class="titre-ecran"><h1>Accès terminé</h1></div>
+    <section class="panneau">
+      <p>Votre accès temporaire aux vérifications a pris fin le ${dateHeure(session.moi.fin)}.</p>
+      ${n ? `<p class="avis attention">${pluriel(n, 'saisie')} encore à envoyer : restez sur cette page avec du réseau, l'envoi est automatique.</p>
+        <button type="button" class="bouton principal" data-act="synchro">Envoyer maintenant</button>` : ''}
+      <button type="button" class="bouton" data-act="terminer-acces">Revenir à l'accueil</button>
+    </section>`;
+}
+
+/** Conducteur : formulaire de demande, puis attente de la validation par la personne de garde. */
+function ecranConducteur() {
+  const fil = '<nav class="fil"><a href="#connexion">Connexion</a></nav><div class="titre-ecran"><h1>Conducteur VLM/VLI</h1></div>';
+  const attente = charger.accesTemp();
+  if (attente) {
+    suivreDemandeAcces();
+    return `${blocAvis()}${fil}<section class="panneau attente-acces">
+      <h2>Demande envoyée</h2>
+      <p>${e(attente.prenom)} ${e(attente.nom.toUpperCase())}, votre demande attend la validation de <strong>${e(attente.referent)}</strong>.</p>
+      <p class="aide">Cette page s'ouvre toute seule sur les vérifications dès que la demande est validée. Gardez-la ouverte.</p>
+      <button type="button" class="bouton danger" data-act="conducteur-annuler">Annuler la demande</button>
+    </section>`;
+  }
+  if (!infosInscription) {
+    appelerApi({ action: 'infos' }).then((r) => { if (r && r.ok) { infosInscription = r; if (route().ecran === 'conducteur') rendre({ garder: true }); } }).catch(() => {});
+  }
+  const centres = (infosInscription && infosInscription.centres) || [];
+  const centre = prefs.centre || (centres[0] && centres[0].id) || '';
+  if (!referents || referents.centre !== centre) {
+    referents = { centre, liste: null };
+    appelerApi({ action: 'referents', centre }).then((r) => {
+      if (r && r.ok && referents.centre === centre) { referents.liste = r.referents; if (route().ecran === 'conducteur') rendre({ garder: true }); }
+    }).catch((err) => { avis = { texte: err.message || String(err), type: 'erreur' }; if (route().ecran === 'conducteur') rendre({ garder: true }); });
+  }
+  const liste = referents.liste;
+  const ici = (liste || []).filter((x) => x.ici);
+  const ailleurs = (liste || []).filter((x) => !x.ici);
+  const options = (l) => l.map((x) => `<option value="${e(x.id)}">${e(x.nom)} (${e(x.fonction)})</option>`).join('');
+  const der = prefs.conducteur || {};
+  return `${blocAvis()}${fil}
+    <form class="panneau" data-form="conducteur">
+      <p class="aide">Sans compte, vous pouvez faire les vérifications pendant 12 heures, une fois votre demande validée par le médecin ou l'infirmier de garde.</p>
+      <label>Nom <input name="nom" required autocomplete="family-name" value="${e(der.nom || '')}"></label>
+      <label>Prénom <input name="prenom" required autocomplete="given-name" value="${e(der.prenom || '')}"></label>
+      <label>Caserne <select name="centre" data-act="conducteur-centre" required>${centres.length ? centres.map((c) => `<option value="${e(c.id)}" ${c.id === centre ? 'selected' : ''}>${e(c.nom)}</option>`).join('') : '<option value="">Chargement…</option>'}</select></label>
+      <label>Médecin ou infirmier de garde <select name="referent" required>
+        ${liste ? `<option value="">Choisir…</option>${ici.length && ailleurs.length ? `<optgroup label="De cette caserne">${options(ici)}</optgroup><optgroup label="Autres">${options(ailleurs)}</optgroup>` : options(liste)}`
+          : '<option value="">Chargement…</option>'}
+      </select></label>
+      ${liste && !liste.length ? '<p class="avis erreur">Aucun médecin ni infirmier n\'a encore de compte : l\'accès temporaire n\'est pas possible.</p>' : ''}
+      <button class="bouton principal">Envoyer la demande</button>
+    </form>`;
+}
+
+/** Interroge le serveur toutes les 5 s tant que la demande attend ; ouvre la session dès qu'elle est validée. */
+function suivreDemandeAcces() {
+  if (suiviAcces) return;
+  suiviAcces = setTimeout(() => {
+    const attente = charger.accesTemp();
+    if (!attente || session || route().ecran !== 'conducteur') { suiviAcces = null; return; }
+    appelerApi({ action: 'etatAccesTemporaire', demande: attente.demande, cle: attente.cle }).then((r) => {
+      suiviAcces = null;
+      if (!r || !r.ok) throw new Error((r && r.erreur) || 'Refusé');
+      if (r.statut === 'en attente') { if (route().ecran === 'conducteur') suivreDemandeAcces(); return; }
+      sauver.accesTemp(null);
+      if (r.statut === 'validé' && r.jeton) { ouvrirSession(r); return; }
+      avis = { texte: { refusé: `${attente.referent} a refusé la demande.`, 'sans réponse': 'Pas de réponse depuis 2 heures : la demande est abandonnée. Vous pouvez en refaire une.' }[r.statut] || `Demande ${r.statut}.`, type: 'erreur' };
+      rendre();
+    }).catch((err) => {
+      suiviAcces = null;
+      if (/introuvable/i.test(err.message || '')) { sauver.accesTemp(null); avis = { texte: 'Demande introuvable : refaites-la.', type: 'erreur' }; rendre(); return; }
+      if (route().ecran === 'conducteur') suivreDemandeAcces(); // réseau : on réessaie
+    });
+  }, 5000);
+}
+
+function ecranAcces() {
+  const fil = '<nav class="fil"><a href="#">Accueil</a></nav><div class="titre-ecran"><h1>Accès conducteurs</h1></div>';
+  if (!peutValiderAcces()) return `${blocAvis()}${fil}<p class="avis">Réservé aux médecins, infirmiers et administrateurs.</p>`;
+  if (!listeAcces) {
+    appelerConnecte({ action: 'accesTemporaires' }).then((r) => {
+      if (!r || !r.ok) throw new Error((r && r.erreur) || 'Refusé');
+      listeAcces = r.acces; accesEnAttente = r.acces.filter((x) => x.pourMoi && x.statut === 'en attente').length;
+    }).catch((err) => {
+      if (err instanceof SessionRefusee) { finirSession('Session expirée : reconnectez-vous.'); return; }
+      listeAcces = []; avis = { texte: `Liste indisponible (${err.message || err}).`, type: 'erreur' };
+    }).finally(() => { if (route().ecran === 'acces' && session) rendre({ garder: true }); });
+    return `${blocAvis()}${fil}<p class="aide">Chargement…</p>`;
+  }
+  const qui = (x) => `<strong>${e(x.prenom)} ${e(x.nom.toUpperCase())}</strong> <span class="aide">Conducteur VLM/VLI · ${e((structure.centres[x.centre] || { nom: x.centre }).nom)}${x.pourMoi ? '' : ` · demandé à ${e(x.referent)}`}</span>`;
+  const attente = listeAcces.filter((x) => x.statut === 'en attente');
+  const actifs = listeAcces.filter((x) => x.statut === 'validé');
+  const autres = listeAcces.filter((x) => !['en attente', 'validé'].includes(x.statut));
+  const notif = 'Notification' in window && Notification.permission === 'default'
+    ? '<button type="button" class="bouton petit" data-act="acces-notifications">Être prévenu sur cet appareil quand l\'appli est ouverte</button>' : '';
+  return `${blocAvis()}${fil}
+    <p class="aide">Les conducteurs VLM/VLI sans compte vous choisissent comme personne de garde. Une fois validé, leur accès aux vérifications dure 12 heures (ni péremptions, ni modification des inventaires). Vous recevez aussi un mail à chaque demande.</p>
+    ${notif}
+    <section class="panneau"><h2>À valider (${attente.length})</h2>
+      ${attente.length ? `<ul class="comptes">${attente.map((x) => `<li>${qui(x)}<span class="aide">Demandé à ${heure(x.demande)}</span>
+        <span class="actions"><button type="button" class="bouton principal petit" data-act="acces-valider" data-id="${e(x.id)}">Valider pour 12 h</button>
+        <button type="button" class="bouton danger petit" data-act="acces-refuser" data-id="${e(x.id)}">Refuser</button></span></li>`).join('')}</ul>` : '<p class="aide">Aucune demande.</p>'}
+    </section>
+    <section class="panneau"><h2>Accès en cours (${actifs.length})</h2>
+      ${actifs.length ? `<ul class="comptes">${actifs.map((x) => `<li>${qui(x)}<span class="aide">Jusqu'à ${heure(x.fin)} · validé par ${e(x.decidePar)}</span>
+        <span class="actions"><button type="button" class="bouton danger petit" data-act="acces-retirer" data-id="${e(x.id)}">${confirmer === `retirer:${x.id}` ? 'Confirmer le retrait' : 'Retirer l\'accès'}</button></span></li>`).join('')}</ul>` : '<p class="aide">Aucun accès en cours.</p>'}
+    </section>
+    ${autres.length ? `<details class="panneau"><summary>Dernières 48 heures (${autres.length})</summary><ul class="comptes">${autres.map((x) => `<li>${qui(x)}<span class="aide">${e(x.statut)} · demandé le ${dateHeure(x.demande)}${x.decidePar ? ` · ${e(x.decidePar)}` : ''}</span></li>`).join('')}</ul></details>` : ''}`;
+}
+
+function actionAcces(action, id) {
+  appelerConnecte({ action, id }).then((r) => {
+    if (!r || !r.ok) throw new Error((r && r.erreur) || 'Refusé');
+    listeAcces = r.acces; accesEnAttente = r.acces.filter((x) => x.pourMoi && x.statut === 'en attente').length;
+    avis = { texte: { validerAccesTemporaire: 'Accès validé pour 12 heures : l\'appareil du conducteur s\'ouvre tout seul.', refuserAccesTemporaire: 'Demande refusée.',
+      revoquerAccesTemporaire: 'Accès retiré.' }[action], type: 'ok' };
+  }).catch((err) => {
+    if (err instanceof SessionRefusee) { finirSession('Session expirée : reconnectez-vous.'); return; }
+    avis = { texte: err.message || String(err), type: 'erreur' }; listeAcces = null;
+  }).finally(() => { if (route().ecran === 'acces') rendre({ garder: true }); });
+}
+
+/** Nouvelle demande d'accès pendant que l'appli est ouverte : notification de l'appareil, si la personne l'a permise. */
+function notifierAcces(n) {
+  if (!('Notification' in window) || Notification.permission !== 'granted' || !navigator.serviceWorker) return;
+  navigator.serviceWorker.getRegistration().then((reg) => reg && reg.showNotification('Check-list SDS84', {
+    body: n > 1 ? `${n} conducteurs demandent l'accès aux vérifications.` : 'Un conducteur demande l\'accès aux vérifications.',
+    icon: 'icons/icone-192.png', tag: 'acces-conducteurs', data: { url: '#acces' },
+  })).catch(() => {});
+}
+
 
 // ---------- Rendu ----------
 
@@ -414,7 +579,7 @@ function route() {
   const h = decodeURIComponent(location.hash.slice(1));
   if (h.startsWith('inv=')) return { ecran: 'inv', id: h.slice(4) };
   if (h.startsWith('mdp=')) return { ecran: 'mdp', lien: h.slice(4) };
-  if (['per', 'pharma', 'hist', 'reglages', 'types', 'mobiles', 'comptes', 'connexion', 'demande', 'oubli'].includes(h)) return { ecran: h };
+  if (['per', 'pharma', 'hist', 'reglages', 'types', 'mobiles', 'comptes', 'acces', 'connexion', 'demande', 'oubli', 'conducteur'].includes(h)) return { ecran: h };
   return { ecran: 'accueil' };
 }
 
@@ -433,8 +598,11 @@ function rendre({ garder = false } = {}) {
   if (r.ecran === 'mdp') html = ecranMotDePasse();
   else if (r.ecran === 'demande' && hors) html = ecranDemande();
   else if (r.ecran === 'oubli' && hors) html = ecranOubli();
+  else if (r.ecran === 'conducteur' && hors) html = ecranConducteur();
   else if (hors) html = ecranConnexion();
+  else if (accesFini()) html = ecranAccesFini();
   else if (r.ecran === 'comptes') html = ecranComptes();
+  else if (r.ecran === 'acces') html = ecranAcces();
   else if (r.ecran === 'inv') html = ecranInventaire(r.id);
   else if (r.ecran === 'per') html = ecranPeremptions();
   else if (r.ecran === 'pharma') html = ecranPharmacie();
@@ -458,7 +626,7 @@ function cibleRetour(r) {
     if (p) return { hash: `#inv=${p.id}`, nom: p.nom || 'Sans nom' };
     return arbre.dansUnModele(c.id) ? { hash: '#types', nom: 'Inventaires types' } : { hash: '#', nom: 'Accueil' };
   }
-  if (['demande', 'oubli'].includes(r.ecran)) return { hash: '#connexion', nom: 'Connexion' };
+  if (['demande', 'oubli', 'conducteur'].includes(r.ecran)) return { hash: '#connexion', nom: 'Connexion' };
   if (['accueil', 'connexion', 'mdp'].includes(r.ecran)) return null;
   return { hash: '#', nom: 'Accueil' };
 }
@@ -466,7 +634,7 @@ function cibleRetour(r) {
 function majRetour(r, hors) {
   const b = document.getElementById('bouton-retour');
   const cible = cibleRetour(r);
-  b.hidden = !cible || (hors && !['demande', 'oubli'].includes(r.ecran));
+  b.hidden = !cible || (hors && !['demande', 'oubli', 'conducteur'].includes(r.ecran));
   if (!cible) return;
   b.href = cible.hash;
   b.setAttribute('aria-label', `Retour : ${cible.nom}`);
@@ -553,7 +721,7 @@ function contenuMenu() {
   const choisi = prefs.choisi && structure.centres[prefs.centre];
   const m = session && session.moi;
   return `<button type="button" class="menu-fermer" data-act="fermer-menu" aria-label="Fermer le menu">×</button>
-    <div class="menu-tete">${m ? `<strong>${e(m.prenom)} ${e(m.nom.toUpperCase())}</strong><small>${e(m.fonction)}</small>`
+    <div class="menu-tete">${m ? `<strong>${e(m.prenom)} ${e(m.nom.toUpperCase())}</strong><small>${e(m.fonction)}${m.temporaire ? ` · accès jusqu'à ${heure(m.fin)}` : ''}</small>`
     : agent ? `<strong>${e(agent.nom)}</strong><small>${e(agent.qualite)}</small>` : '<strong>Check-list SDS84</strong>'}</div>
     <section class="menu-section">
       <h2>Caserne</h2>
@@ -567,8 +735,9 @@ function contenuMenu() {
       ${mobilesHauts(prefs.centre).length ? lien('#mobiles', 'mobiles', 'Contenants mobiles') : ''}
       ${lien('#types', 'types', 'Inventaires types')}
       ${lien('#hist', 'hist', 'Historique')}
+      ${m && peutValiderAcces() ? lien('#acces', 'acces', `Accès conducteurs${accesEnAttente ? ` <span class="badge orange">${accesEnAttente}</span>` : ''}`) : ''}
       ${m && m.admin ? lien('#comptes', 'comptes', `Comptes${demandesEnAttente ? ` <span class="badge orange">${demandesEnAttente}</span>` : ''}`) : ''}
-      ${lien('#reglages', 'reglages', 'Réglages')}
+      ${lien('#reglages', 'reglages', m && m.temporaire ? 'Mon accès' : 'Réglages')}
     </section>` : ''}
     <p class="aide menu-pied">Version ${VERSION}</p>`;
 }
@@ -620,6 +789,8 @@ function ecranAccueil() {
   const nbMobiles = mobilesHauts(centre.id).length;
   return `${blocAvis()}
     ${agent || avecServeur() ? '' : blocIdentification()}
+    ${accesEnAttente && peutValiderAcces() ? `<a class="alerte-peremption orange" href="#acces"><strong>Accès conducteurs</strong> : ${pluriel(accesEnAttente, 'demande', 'demandes')} à valider ›</a>` : ''}
+    ${session && session.moi.temporaire ? `<p class="avis">Accès temporaire aux vérifications jusqu'à ${heure(session.moi.fin)}, validé par ${e(session.moi.validePar)}.</p>` : ''}
     ${demandesEnAttente && session && session.moi.admin ? `<a class="alerte-peremption orange" href="#comptes"><strong>Comptes</strong> : ${pluriel(demandesEnAttente, 'demande d\'accès', 'demandes d\'accès')} à valider ›</a>` : ''}
     <div class="titre-ecran">
       <h1>Vecteurs</h1>
@@ -1757,6 +1928,29 @@ function surClic(ev) {
     finirSession('Vous êtes déconnecté.', 'ok'); return;
   }
   if (act === 'compte-valider') { actionCompte('validerCompte', cible.dataset.email); return; }
+  if (act === 'acces-valider') { actionAcces('validerAccesTemporaire', cible.dataset.id); return; }
+  if (act === 'acces-refuser') { actionAcces('refuserAccesTemporaire', cible.dataset.id); return; }
+  if (act === 'acces-retirer') {
+    if (confirmer !== `retirer:${cible.dataset.id}`) { confirmer = `retirer:${cible.dataset.id}`; rendre({ garder: true }); return; }
+    confirmer = ''; actionAcces('revoquerAccesTemporaire', cible.dataset.id); return;
+  }
+  if (act === 'acces-notifications') { Notification.requestPermission().finally(() => rendre({ garder: true })); return; }
+  if (act === 'conducteur-annuler') {
+    const attente = charger.accesTemp();
+    sauver.accesTemp(null); clearTimeout(suiviAcces); suiviAcces = null;
+    if (attente) appelerApi({ action: 'annulerAccesTemporaire', demande: attente.demande, cle: attente.cle }).catch(() => {});
+    avis = { texte: 'Demande annulée.', type: 'ok' }; rendre(); return;
+  }
+  if (act === 'terminer-acces') {
+    if (!accesFini() && confirmer !== 'terminer-acces') { confirmer = 'terminer-acces'; rendre({ garder: true }); return; }
+    confirmer = '';
+    if (!accesFini()) appelerConnecte({ action: 'terminerAcces' }).catch(() => {});
+    const garde = { centre: prefs.centre, choisi: prefs.choisi, conducteur: prefs.conducteur };
+    toutEffacer();
+    structure = normaliserStructure({}); etat = { verifs: {}, peremptions: {}, historique: [] }; brouillons = { jour: '', liste: {} };
+    prefs = garde; sauver.prefs(prefs); reconstruire();
+    finirSession('Accès terminé. Merci !', 'ok'); return;
+  }
   if (act === 'compte-lien') { actionCompte('renvoyerLien', cible.dataset.email); return; }
   if (act === 'compte-refuser') {
     const x = (listeComptes || []).find((y) => y.email === cible.dataset.email);
@@ -1883,6 +2077,11 @@ function surChangement(ev) {
   const act = t.dataset.act;
   if (!act) return;
   if (act === 'centre') { choisirCaserne(t.value); return; }
+  if (act === 'conducteur-centre') {
+    const f = t.form;
+    prefs.conducteur = { nom: f.nom.value.trim(), prenom: f.prenom.value.trim() }; prefs.centre = t.value; sauver.prefs(prefs);
+    rendre({ garder: true }); return;
+  }
   if ((act === 'importer' || act.startsWith('centre-') || act.startsWith('c-') || act.startsWith('art-')) && !peutModifier()) return;
   if (act === 'importer') return lireSauvegarde(t.files[0]);
   if (act === 'pharma-fichier') { if (peutModifier() && t.files[0]) lireFichierPharma(t.files[0]); return; }
@@ -2001,6 +2200,14 @@ function surEnvoi(ev) {
       envoyerFormulaire(f, { action: 'demanderAcces', nom, prenom: donnees.prenom, centre: donnees.centre, email: donnees.email, fonction: donnees.fonction }, (r) => {
         avis = { texte: r.message, type: 'ok' }; aller('#connexion');
       }); break;
+    case 'conducteur': {
+      const conducteur = { nom, prenom: String(donnees.prenom || '').trim() };
+      prefs.conducteur = conducteur; prefs.centre = donnees.centre; sauver.prefs(prefs);
+      envoyerFormulaire(f, { action: 'demanderAccesTemporaire', ...conducteur, centre: donnees.centre, referent: donnees.referent }, (r) => {
+        sauver.accesTemp({ demande: r.demande, cle: r.cle, referent: r.referent, ...conducteur });
+        avis = { texte: r.message, type: 'ok' }; rendre();
+      }); break;
+    }
     case 'oubli':
       envoyerFormulaire(f, { action: 'oubli', email: donnees.email }, (r) => { avis = { texte: r.message, type: 'ok' }; aller('#connexion'); }); break;
     case 'mdp': {

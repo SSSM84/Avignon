@@ -12,7 +12,7 @@ import { URL_API } from './config.js';
 
 export const avecServeur = () => Boolean(window.google && google.script && google.script.run) || Boolean(URL_API);
 
-/** Appel brut (actions publiques : infos, demanderAcces, connexion, creerMotDePasse, oubli). */
+/** Appel brut (actions publiques : infos, demanderAcces, connexion, creerMotDePasse, oubli, et l'accès temporaire des conducteurs). */
 export function appelerApi(requete) {
   if (window.google && google.script && google.script.run) {
     return new Promise((ok, ko) => google.script.run.withSuccessHandler(ok).withFailureHandler(ko).api(requete));
@@ -136,7 +136,7 @@ export function synchroniser() {
     if (charger.file().length) return { donnees: null, refuses, traductions };
     sauver.derniereSynchro(new Date().toISOString());
     if (l.jeton && charger.session()) sauver.session({ jeton: l.jeton, moi: l.moi }); // session prolongée, droits à jour
-    return { donnees: { structure: l.structure, etat: l.etat, pharmacie: l.pharmacie || null }, refuses, traductions, moi: l.moi, demandes: l.demandes || 0 };
+    return { donnees: { structure: l.structure, etat: l.etat, pharmacie: l.pharmacie || null }, refuses, traductions, moi: l.moi, demandes: l.demandes || 0, acces: l.acces || 0 };
   })().finally(() => { enCours = null; });
   return enCours;
 }

@@ -397,3 +397,5 @@ body.sans-defilement { overflow: hidden; }
 .menu-controles summary::-webkit-details-marker { display: none; }
 .liste-controles { display: flex; flex-direction: column; gap: 4px; position: absolute; z-index: 20; background: var(--surface); border: 1px solid var(--bord); border-radius: 10px; padding: 6px; margin-top: 4px; box-shadow: 0 6px 18px rgba(0,0,0,.15); min-width: 200px; }
 .liste-controles .bouton { justify-content: flex-start; text-align: left; }
+.conducteur-entree { margin-top: 18px; }
+.attente-acces h2 { margin-top: 0; }
