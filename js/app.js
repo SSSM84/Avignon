@@ -11,7 +11,7 @@ import { charger, sauver, ajouterAFile, mettreToutEnFile, exporter, importer, no
 import { synchroniser, avecServeur, prechargerPhotos, appelerApi, appelerConnecte, SessionRefusee } from './synchro.js';
 import { Photos, reduire, photosDe, estLocale } from './photos.js';
 import { donneesDemo } from './demo.js';
-import { analyserExport, produitsDe, lieuxDe, catalogue } from './pharmacie.js';
+import { analyserExport, produitsDe, lieuxDe, catalogue, articlesDepuisDotation } from './pharmacie.js';
 import {
   canonique, copierDepuisModele, repercuter, repercuterEnChaine, personnalisations, enRetard,
   exemplairesReels, racineExemplaire, LIBELLES,
@@ -1148,7 +1148,56 @@ function ecranPharmacie() {
     .map(([v, t]) => `<button type="button" class="filtre" data-act="pharma-filtre" data-valeur="${v}" aria-pressed="${pharma.filtre === v}">${t}</button>`).join('')}</div>
     <label class="recherche"><span class="sr">Rechercher</span><input type="search" data-act="pharma-recherche" placeholder="Rechercher un produit, une DCI…" autocomplete="off"></label>
     <div class="produits">${visibles.map((p) => ligneProduit(p, per, seuil)).join('') || '<p class="avis ok">Aucun produit dans ce filtre.</p>'}</div>
+    ${admin ? blocCreerInventaire(lieu, produits) : ''}
     ${admin ? blocImportPharmacie() : ''}`;
+}
+
+/** La base sert à créer les inventaires (Louis, 2026-12-20) : un article par produit, dans un nouveau vecteur ou un contenant existant. */
+function blocCreerInventaire(lieu, produits) {
+  const contenants = arbre.racines(prefs.centre).flatMap((r) => arbre.descendants(r.id)).filter((x) => !arbre.dansUnModele(x.id));
+  return `<details class="panneau"><summary><strong>Créer un inventaire avec cette dotation</strong></summary>
+    <p class="aide">Ajoute un article par produit (${pluriel(produits.length, 'produit')}), suivi en péremption, rangé par sous-famille.
+      ${voitPer() ? 'La date de chaque article est celle du prochain lot valable.' : ''} Les produits déjà présents dans le contenant ne sont pas repris.</p>
+    <form data-form="pharma-inventaire">
+      <label>Où <select name="cible">
+        <option value="">Nouveau vecteur « ${e(lieu.lieu)} »</option>
+        ${contenants.map((x) => `<option value="${e(x.id)}">${e(arbre.cheminNoms(x.id))}</option>`).join('')}
+      </select></label>
+      <label>Quantité attendue <select name="quantite">
+        <option value="mini">Stock mini PharmSap (sinon quantité valable)</option>
+        <option value="valable">Quantité valable en stock</option>
+      </select></label>
+      <button class="bouton principal">Créer l'inventaire</button>
+    </form>
+  </details>`;
+}
+
+function creerInventaire(donnees) {
+  if (!peutModifier()) return;
+  const lieu = lieuxPharmacie().find((x) => x.lieu === pharma.lieu);
+  if (!lieu) return;
+  const produits = produitsDe(lieu.lignes || [], { seuil: ctx().seuil });
+  let c = donnees.cible ? arbre.contenant(donnees.cible) : null;
+  if (donnees.cible && !c) return;
+  if (!c) c = arbre.contenant(ajouterContenant('', lieu.lieu));
+  const liste = articlesDepuisDotation(produits, { quantite: donnees.quantite === 'valable' ? 'valable' : 'mini', deja: c.articles.map((a) => a.nom) });
+  const nouveaux = liste.map((a) => (a.separateur ? { id: nouvelId(), nom: a.nom, separateur: true }
+    : { id: nouvelId(), nom: a.nom, quantite: a.quantite, peremption: true, date: a.date }));
+  const n = nouveaux.filter((a) => !a.separateur).length;
+  if (!n) { avis = { texte: `Tous les produits sont déjà dans « ${c.nom} ».`, type: 'attention' }; location.hash = `#inv=${c.id}`; return; }
+  const copie = JSON.parse(JSON.stringify(c));
+  copie.articles.push(...nouveaux.map(({ date, ...a }) => a));
+  enregistrer(copie, false);
+  if (voitPer()) {
+    const maintenant = new Date().toISOString();
+    nouveaux.filter((a) => a.date).forEach((a) => {
+      etat.peremptions[`${c.id}/${a.id}`] = { date: a.date, maj: maintenant, agent: nomAgent() };
+      mettreEnFile({ action: 'majPeremption', contenant: c.id, article: a.id, agent: nomAgent(), detail: { nom: a.nom, peremption: a.date } });
+    });
+    sauver.etat(etat);
+  }
+  avis = { texte: `${pluriel(n, 'article')} de la dotation ${lieu.lieu} ajouté${n > 1 ? 's' : ''} à « ${c.nom} ».`, type: 'ok' };
+  location.hash = `#inv=${c.id}`;
 }
 
 function lirePharmaSap(texte) {
@@ -1479,6 +1528,7 @@ function surEnvoi(ev) {
     }
     case 'majper': majPeremption(f.dataset.c, f.dataset.a, String(donnees.date || '')); break;
     case 'pharma-lire': if (peutModifier()) lirePharmaSap(String(donnees.texte || '')); break;
+    case 'pharma-inventaire': creerInventaire(donnees); break;
     default:
   }
 }

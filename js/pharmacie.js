@@ -166,3 +166,26 @@ export const sansPeremptions = (lignes) => lignes.map((l) => ({ ...l, peremption
 
 /** Noms de produits distincts (catalogue proposé quand on nomme un article). */
 export const catalogue = (lignes) => [...new Set(lignes.map((l) => l.produit))].sort((a, b) => a.localeCompare(b, 'fr'));
+
+/**
+ * Liste d'articles d'inventaire tirée de la dotation (demande de Louis : la base sert à créer les inventaires).
+ * Un article par produit, suivi en péremption, regroupé sous un intertitre par sous-famille. Quantité attendue :
+ * le stock mini de PharmSap s'il est renseigné, sinon la quantité encore valable (ou `quantite: 'valable'` pour
+ * toujours prendre la quantité valable). Chaque article porte `date` : la péremption du prochain lot valable.
+ * `deja` : noms déjà présents dans le contenant (non repris).
+ */
+export function articlesDepuisDotation(produits, { quantite = 'mini', deja = [], intertitres = true } = {}) {
+  const presents = new Set(deja.map(sansAccents));
+  const retenus = produits.filter((p) => !presents.has(sansAccents(p.nom)));
+  const groupes = new Map();
+  retenus.forEach((p) => {
+    const g = p.sousFamille || p.famille || 'Autres';
+    if (!groupes.has(g)) groupes.set(g, []);
+    groupes.get(g).push(p);
+  });
+  const qte = (p) => (quantite === 'mini' && p.stockMini > 0 ? p.stockMini : p.valable || p.total || 1);
+  const article = (p) => ({ nom: p.nom, quantite: String(qte(p)), peremption: true, date: p.prochain ? p.prochain.peremption : '' });
+  if (!intertitres || groupes.size < 2) return retenus.map(article);
+  return [...groupes.keys()].sort((a, b) => a.localeCompare(b, 'fr'))
+    .flatMap((g) => [{ nom: g, separateur: true }, ...groupes.get(g).map(article)]);
+}

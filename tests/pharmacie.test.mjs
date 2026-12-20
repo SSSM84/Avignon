@@ -2,7 +2,7 @@
 // Données FICTIVES (lots, prix et quantités inventés), dans la forme des exports réels.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { analyserExport, produitsDe, dateIso, nombre, sansPeremptions, catalogue, lieuxDe } from '../js/pharmacie.js';
+import { analyserExport, produitsDe, dateIso, nombre, sansPeremptions, catalogue, lieuxDe, articlesDepuisDotation } from '../js/pharmacie.js';
 
 const COLS = ['Lieux', 'Produit', 'Date', 'N° lot/série', 'Qté', 'N° lot gaz', 'PMP', 'Prix d\'achat', 'stock mini', 'stock maxi', 'Etat',
   'Rés.Géo1', 'Rés.Géo2', 'Rés.Géo3', 'type_produit', 'Date d\'achat', 'Famille', 'Sous Famille', 'Nomenclature', 'Imputation',
@@ -70,4 +70,18 @@ test('sans accès aux péremptions : ni lot ni date', () => {
   const l = sansPeremptions(analyserExport(TSV).lignes);
   assert.ok(l.every((x) => x.peremption === '' && x.lot === ''));
   assert.equal(catalogue(l).length, 3);
+});
+
+test('créer un inventaire depuis la dotation : intertitres, quantités, dates du prochain lot', () => {
+  const produits = produitsDe(analyserExport(TSV).lignes, { aujourdhui: '2026-12-20' });
+  const a = articlesDepuisDotation(produits);
+  assert.deepEqual(a.map((x) => (x.separateur ? `# ${x.nom}` : `${x.nom.slice(0, 9)} ${x.quantite} ${x.date}`)), [
+    '# Gastro-Entéro-Hépatologie', 'VOGALENE  1 2027-09-30',
+    '# Ophtalmologie', 'VITAMINE  5 2027-07-30',
+    '# Pneumologie- Allergologie', 'VENTOLINE 20 2026-12-31',
+  ]);
+  assert.ok(a.filter((x) => !x.separateur).every((x) => x.peremption === true));
+  // Quantité valable plutôt que stock mini ; produits déjà présents non repris.
+  const b = articlesDepuisDotation(produits, { quantite: 'valable', deja: ['Ventoline (salbutamol) 100 mcg/dose spray'.replace('spray', 'sray')], intertitres: false });
+  assert.deepEqual(b.map((x) => [x.nom.slice(0, 9), x.quantite]), [['VITAMINE ', '5'], ['VOGALENE ', '3']]);
 });
