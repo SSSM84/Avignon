@@ -1,9 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <rect width="512" height="512" rx="112" fill="#1f2a44"/>
   <path d="M256 64L420 116V250C420 350 352 420 256 456C160 420 92 350 92 250V116Z" fill="#b71c1c" stroke="#ffb300" stroke-width="12" stroke-linejoin="round"/>
-  <g stroke="#ffe082" stroke-width="16" stroke-linecap="round"><path d="M160 168L352 392M352 168L160 392"/></g>
-  <path d="M136 128C176 120 200 140 196 176L168 200C160 170 148 152 124 148Z" fill="#ffe082"/>
-  <path d="M376 128C336 120 312 140 316 176L344 200C352 170 364 152 388 148Z" fill="#ffe082"/>
+  <clipPath id="ecu"><path d="M256 64L420 116V250C420 350 352 420 256 456C160 420 92 350 92 250V116Z"/></clipPath>
+  <g clip-path="url(#ecu)">
+    <path d="M80 378C120 360 160 340 200 322C232 308 262 294 296 284C320 288 344 304 372 322C396 336 416 346 440 356V470H80Z" fill="#2c3b5e"/>
+    <path d="M226 309C250 298 272 290 296 284C316 287 334 296 350 306L338 312L326 304L314 314L300 306L288 316L276 308L262 318L250 310L238 318Z" fill="#fff"/>
+  </g>
+  <path d="M256 64L420 116V250C420 350 352 420 256 456C160 420 92 350 92 250V116Z" fill="none" stroke="#ffb300" stroke-width="12" stroke-linejoin="round"/>
+  <path d="M297 284V262M292 268H302" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+  <rect x="292" y="270" width="10" height="16" rx="2" fill="#fff"/>
+  <g stroke="#ffe082" stroke-width="14" stroke-linecap="round"><path d="M160 168L352 392M352 168L160 392"/></g>
+  <g fill="#ffe082">
+    <g transform="translate(160 168) rotate(-40.6)"><path d="M-7 -4L-34 -20C-50 -6 -50 18 -34 32L-7 16Z"/><path d="M7 0L30 6L7 12Z"/></g>
+    <g transform="matrix(-1 0 0 1 512 0) translate(160 168) rotate(-40.6)"><path d="M-7 -4L-34 -20C-50 -6 -50 18 -34 32L-7 16Z"/><path d="M7 0L30 6L7 12Z"/></g>
+  </g>
   <path d="M256 118V412" stroke="#fff" stroke-width="16" stroke-linecap="round"/>
   <g fill="#fff">
     <path d="M250 172C246 150 232 132 204 122C200 121 198 124 200 127C206 136 210 142 212 148C206 147 202 150 204 154C208 158 212 160 216 162C211 163 209 167 212 170C222 176 238 177 250 172Z"/>
