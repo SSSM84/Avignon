@@ -8,6 +8,8 @@
 
 import { etatPeremption } from './dates.js';
 
+import { champsControle, estControle } from './controles.js';
+
 export const ID = /^[a-z0-9]{6,16}$/;
 export const CATEGORIES = {
   primaire: { nom: 'Vecteur', aide: 'véhicule ou réserve : point de départ des inventaires' },
@@ -34,6 +36,7 @@ export function normaliserArticle(a) {
     ...(a.quantiteMin ? { quantiteMin: true } : {}),
     ...(a.commentaire ? { commentaire: String(a.commentaire) } : {}),
     ...(VUE.test(String(a.vue || '')) ? { vue: String(a.vue) } : {}),
+    ...champsControle(a), // contrôle : valeur à relever (controles.js)
   };
 }
 
@@ -299,6 +302,7 @@ export function verifsParScelle(arbre, c, ctx, avecPer = true) {
       const derniere = etat.verifs[d.id];
       const absents = new Set(derniere ? (derniere.manquants || []).map((m) => m.id) : []);
       const articles = aCocher(d).map((a) => {
+        if (estControle(a)) return { id: a.id, nom: a.nom, controle: a.controle, ok: !absents.has(a.id), valeur: '', libelle: 'non relevé (scellé)', ...(a.facultatif ? { facultatif: true } : {}) };
         const att = attendue(a);
         return {
           id: a.id, nom: a.nom, ok: !absents.has(a.id), ...(a.facultatif ? { facultatif: true } : {}),

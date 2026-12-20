@@ -14,6 +14,7 @@ import { Photos, photosDe, estLocale } from './photos.js';
 import { recadrerPhoto } from './recadrage.js';
 import { choisirDansBibliotheque } from './bibliotheque.js';
 import { donneesDemo } from './demo.js';
+import { CONTROLES, MODELES_CONTROLE, estControle, evaluer, texteAttente } from './controles.js';
 import { lireLigne, lireListe, completerArticle, chercher } from './saisie.js';
 import { analyserExport, produitsDe, lieuxDe, catalogue, articlesDepuisDotation, completerLignes } from './pharmacie.js';
 import {
@@ -656,10 +657,11 @@ function brouillon(c) {
     const coches = {};
     if (v) {
       const manquants = new Set(v.manquants.map((m) => m.id));
-      aCocher(c).forEach((a) => { if (!manquants.has(a.id)) coches[a.id] = true; });
+      aCocher(c).forEach((a) => { if (!manquants.has(a.id) && !estControle(a)) coches[a.id] = true; }); // un contrôle se relève à chaque fois
     }
-    brouillons.liste[c.id] = { coches, quantites: {}, dates: {}, invalides: {}, remarque: v ? v.remarque : '' };
+    brouillons.liste[c.id] = { coches, quantites: {}, dates: {}, invalides: {}, valeurs: {}, remarque: v ? v.remarque : '' };
   }
+  if (!brouillons.liste[c.id].valeurs) brouillons.liste[c.id].valeurs = {};
   return brouillons.liste[c.id];
 }
 
@@ -675,6 +677,11 @@ function texteQuantite(trouve, attendu, min) { return `${trouve}/${min ? '≥' :
 
 /** Ce que la vérification en cours relève pour un article. */
 function articleDuJour(c, a, b) {
+  if (estControle(a)) {
+    const valeur = (b.valeurs || {})[a.id] ?? '';
+    const r = evaluer(a, valeur);
+    return { id: a.id, nom: a.nom, controle: a.controle, valeur: String(valeur), libelle: r.libelle, ok: r.ok, ...(a.facultatif ? { facultatif: true } : {}) };
+  }
   const att = attendue(a);
   return {
     id: a.id, nom: a.nom, ok: Boolean(b.coches[a.id]), ...(a.facultatif ? { facultatif: true } : {}),
@@ -682,9 +689,32 @@ function articleDuJour(c, a, b) {
     ...(suiviPeremption(a) && voitPer() ? { peremption: dateCourante(c, a, b) } : {}),
   };
 }
-const libelleManquant = (a) => (a.ok && a.attendu !== undefined ? `${a.nom} (${texteQuantite(a.quantite, a.attendu, a.min)})` : a.nom);
+const libelleManquant = (a) => (a.controle ? `${a.nom} (${a.libelle || 'non relevé'})` : a.ok && a.attendu !== undefined ? `${a.nom} (${texteQuantite(a.quantite, a.attendu, a.min)})` : a.nom);
+
+/** Ligne d'un contrôle à la vérification : la valeur à relever à la place de la case et de la quantité. */
+function ligneControle(c, a, b) {
+  const valeur = (b.valeurs || {})[a.id] ?? '';
+  const r = evaluer(a, valeur);
+  const etatV = r.vide ? '' : r.ok ? 'ok' : 'ecart';
+  const attente = texteAttente(a);
+  let champ;
+  if (a.controle === 'oui') {
+    champ = `<span class="oui-non" role="group" aria-label="${e(a.nom)}">
+      <button type="button" class="bouton petit${valeur === 'oui' ? ' choisi-oui' : ''}" data-act="ctl-choix" data-art="${a.id}" data-valeur="oui" aria-pressed="${valeur === 'oui'}">Oui</button>
+      <button type="button" class="bouton petit${valeur === 'non' ? ' choisi-non' : ''}" data-act="ctl-choix" data-art="${a.id}" data-valeur="non" aria-pressed="${valeur === 'non'}">Non</button></span>`;
+  } else {
+    const num = a.controle !== 'texte';
+    champ = `<span class="ctl-valeur"><input class="champ-ctl${num ? '' : ' libre'}" data-act="ctl" data-art="${a.id}" value="${e(valeur)}" ${num ? 'inputmode="decimal"' : ''} placeholder="${num ? '—' : 'Valeur'}" aria-label="${e(a.nom)}">${a.controle === 'niveau' ? '<span class="unite">%</span>' : a.unite ? `<span class="unite">${e(a.unite)}</span>` : ''}</span>`;
+  }
+  return `<li class="art controle ${etatV === 'ok' ? 'coche' : ''} ${etatV === 'ecart' ? 'ecart' : ''}" data-ligne="${a.id}">
+    <span class="case"><span class="picto-ctl" aria-hidden="true">◎</span>
+      <span class="nom">${e(a.nom)}${attente && a.controle !== 'oui' ? ` <span class="attendu">${e(attente)}</span>` : ''}${a.facultatif ? ' <span class="fac">facultatif</span>' : ''}</span></span>
+    <span class="saisies">${champ}${etatV === 'ecart' ? `<span class="ctl-txt">${r.invalide ? 'Valeur non reconnue' : 'Hors norme'}</span>` : ''}</span>
+  </li>`;
+}
 
 function ligneArticle(c, a, b, seuil) {
+  if (estControle(a)) return ligneControle(c, a, b);
   if (a.separateur) return `<li class="sep${a.nom ? '' : ' sep-vide'}" ${a.nom ? '' : 'aria-hidden="true"'}>${e(a.nom)}</li>`;
   const att = attendue(a);
   const coche = Boolean(b.coches[a.id]);
@@ -727,6 +757,16 @@ function ligneEdition(a, c) {
   if (a.separateur) {
     return `<li class="edition sep-edition${a.nom ? '' : ' sans-titre'}" data-art-li="${a.id}">${poignee}<input class="ed-nom" data-act="art-nom" data-art="${a.id}" value="${e(a.nom)}" aria-label="Intertitre" placeholder="Séparation (titre facultatif)" enterkeyhint="next">${suppr}${choixVue(a, c) ? `<span class="options">${choixVue(a, c)}</span>` : ''}</li>`;
   }
+  if (estControle(a)) {
+    const nombre = (cle, lib, ph) => `<label class="ed-param">${lib} <input data-act="art-param" data-cle="${cle}" data-art="${a.id}" value="${e(a[cle] ?? '')}" inputmode="decimal" placeholder="${ph}"></label>`;
+    const params = a.controle === 'mesure' ? `<label class="ed-param">Unité <input data-act="art-param" data-cle="unite" data-art="${a.id}" value="${e(a.unite || '')}" placeholder="°C, km…"></label>${nombre('min', 'Min', '—')}${nombre('max', 'Max', '—')}`
+      : a.controle === 'niveau' ? nombre('seuil', 'Alerte sous', '%') : '';
+    return `<li class="edition edition-controle" data-art-li="${a.id}">${poignee}
+      <input class="ed-nom" data-act="art-nom" data-art="${a.id}" value="${e(a.nom)}" aria-label="Contrôle" placeholder="Contrôle" enterkeyhint="next">
+      ${suppr}
+      <span class="options"><span class="type-ctl">◎ ${e(CONTROLES[a.controle].nom)}</span>${params}${puce('art-fac', a, 'facultatif', 'Facultatif', 'Absence non comptée comme manquant')}${choixVue(a, c)}</span>
+    </li>`;
+  }
   return `<li class="edition" data-art-li="${a.id}">${poignee}
     <input class="ed-nom" data-act="art-nom" data-art="${a.id}" value="${e(a.nom)}" aria-label="Article" placeholder="Article" list="catalogue-pharma" enterkeyhint="next">
     ${suppr}
@@ -744,6 +784,9 @@ function blocSaisieRapide(c) {
       <div class="actions ajout-sep">
         <button type="button" class="bouton petit" data-act="art-sep" data-titre="1">＋ Intertitre</button>
         <button type="button" class="bouton petit" data-act="art-sep">＋ Séparation</button>
+        <details class="menu-controles"><summary class="bouton petit">＋ Contrôle</summary>
+          <div class="liste-controles">${MODELES_CONTROLE.map((m, i) => `<button type="button" class="bouton petit" data-act="ctl-ajout" data-modele="${i}">${e(m.libelle)}</button>`).join('')}</div>
+        </details>
       </div>
       <div class="options-rapide"><label class="puce"><input type="checkbox" data-act="rapide-per" ${perRapide ? 'checked' : ''}><span>Péremption par défaut</span></label>
       ${c && vuesDe(c).length > 1 ? `<label class="puce"><input type="checkbox" data-act="rapide-vue" ${rattacherVue ? 'checked' : ''}><span>Rattacher à « ${e(vueCourante(c).nom)} »</span></label>` : ''}</div>
@@ -1155,6 +1198,7 @@ function ecranInventaire(id) {
     </section>`;
   } else if (estType && articles.length) {
     liste = `<section class="panneau"><h2>Liste du type</h2><ul class="liste">${c.articles.map((a) => (a.separateur ? `<li class="sep${a.nom ? '' : ' sep-vide'}">${e(a.nom)}</li>`
+      : estControle(a) ? `<li class="art"><span class="nom">◎ ${e(a.nom)} <span class="attendu">${e(texteAttente(a))}</span> <span class="fac">contrôle</span></span></li>`
       : `<li class="art"><span class="nom">${e(a.nom)} <span class="attendu">× ${a.quantiteMin ? '≥ ' : ''}${e(a.quantite)}</span>${a.peremption ? ' <span class="fac">péremption</span>' : ''}${a.facultatif ? ' <span class="fac">facultatif</span>' : ''}</span></li>`)).join('')}</ul></section>`;
   } else if (articles.length) {
     const vc = vueCourante(c);
@@ -1211,7 +1255,7 @@ function majLigne(c, a) {
 /** Coche tous les articles de la vue affichée (quantités attendues), ou les décoche tous s'ils l'étaient déjà. */
 function toutCocher(c) {
   const br = brouillon(c);
-  const ici = articlesDeVue(c, vueCourante(c).cle).filter((a) => !a.separateur);
+  const ici = articlesDeVue(c, vueCourante(c).cle).filter((a) => !a.separateur && !estControle(a)); // un contrôle se relève, il ne se coche pas
   const cocher = !ici.every((a) => br.coches[a.id]);
   ici.forEach((a) => { if (cocher) br.coches[a.id] = true; else { delete br.coches[a.id]; delete br.quantites[a.id]; } });
   confirmer = '';
@@ -1792,6 +1836,26 @@ function surClic(ev) {
     if (cible.dataset.titre) zone.querySelector(`[data-act="art-nom"][data-art="${sep.id}"]`)?.focus();
     return;
   }
+  if (act === 'ctl-ajout') {
+    const m = MODELES_CONTROLE[Number(cible.dataset.modele)];
+    if (!m) return;
+    const { libelle, ...champs } = m;
+    const ctl = { id: nouvelId(), quantite: '', peremption: false, ...champs };
+    if (vuesDe(c).length > 1 && rattacherVue) ctl.vue = cleVueArticle(vueCourante(c).cle);
+    c.articles.push(ctl);
+    enregistrer(c);
+    zone.querySelector(`[data-act="art-nom"][data-art="${ctl.id}"]`)?.select();
+    return;
+  }
+  if (act === 'ctl-choix') {
+    const br = brouillon(c);
+    const a = c.articles.find((x) => x.id === idA);
+    if (!a) return;
+    br.valeurs[idA] = br.valeurs[idA] === cible.dataset.valeur ? '' : cible.dataset.valeur; // retoucher le choix l'annule
+    if (br.valeurs[idA]) br.coches[idA] = true; else delete br.coches[idA];
+    confirmer = ''; sauver.brouillons(brouillons);
+    rendre({ garder: true }); return;
+  }
   if (act === 'toutes-vues') { toutesLesVues = !toutesLesVues; rendre({ garder: true }); return; }
   if (act === 'tout-cocher') { toutCocher(c); return; }
   if (act === 'art-annuler') {
@@ -1854,6 +1918,20 @@ function surChangement(ev) {
   const a = c.articles.find((x) => x.id === idA);
   const br = brouillon(c);
   // Saisie de la vérification : on ne redessine que la ligne, pour garder le fil de la saisie.
+  if (act === 'ctl') {
+    br.valeurs[idA] = t.value.trim();
+    if (br.valeurs[idA]) br.coches[idA] = true; else delete br.coches[idA];
+    confirmer = ''; sauver.brouillons(brouillons);
+    // On redessine (conforme / hors norme) sans perdre le champ où l'on vient d'aller.
+    // (après coup : le changement part avant que le curseur arrive dans le champ suivant)
+    setTimeout(() => {
+      const f = document.activeElement;
+      const cle = f && f.dataset && f.dataset.act ? `[data-act="${f.dataset.act}"]${f.dataset.art ? `[data-art="${f.dataset.art}"]` : ''}` : '';
+      rendre({ garder: true });
+      if (cle) zone.querySelector(cle)?.focus({ preventScroll: true });
+    }, 0);
+    return;
+  }
   if (act === 'coche') { br.coches[idA] = t.checked; if (!t.checked) delete br.quantites[idA]; }
   else if (act === 'qte') { br.quantites[idA] = t.value === '' ? '' : Math.max(0, Number(t.value)); if (t.value !== '') br.coches[idA] = true; }
   else if (act === 'date') {
@@ -1898,6 +1976,14 @@ function surChangement(ev) {
   if (act === 'art-per') a.peremption = t.checked;
   if (act === 'art-min') { if (t.checked) a.quantiteMin = true; else delete a.quantiteMin; }
   if (act === 'art-fac') { if (t.checked) a.facultatif = true; else delete a.facultatif; }
+  if (act === 'art-param') {
+    const cle = t.dataset.cle;
+    if (cle === 'unite') { if (t.value.trim()) a.unite = t.value.trim(); else delete a.unite; } else {
+      const n = Number(t.value.replace(',', '.'));
+      if (t.value.trim() === '' || !Number.isFinite(n)) delete a[cle]; else a[cle] = n;
+    }
+    enregistrer(c); return;
+  }
   if (act === 'art-vue') { if (t.value) a.vue = t.value; else delete a.vue; enregistrer(c); return; }
   enregistrer(c, false);
 }

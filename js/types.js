@@ -65,7 +65,7 @@ export function racineExemplaire(t, id) {
 
 /** Article réduit à ce qui se répercute. */
 export const sigArticle = (a) => (a.separateur ? { separateur: true, nom: a.nom, vue: a.vue || undefined }
-  : { vue: a.vue || undefined, nom: a.nom, quantite: String(a.quantite || ''), peremption: a.peremption === true, quantiteMin: a.quantiteMin === true || undefined, facultatif: a.facultatif === true || undefined, commentaire: a.commentaire || undefined });
+  : { vue: a.vue || undefined, controle: a.controle, unite: a.unite, min: a.min, max: a.max, seuil: a.seuil, nom: a.nom, quantite: String(a.quantite || ''), peremption: a.peremption === true, quantiteMin: a.quantiteMin === true || undefined, facultatif: a.facultatif === true || undefined, commentaire: a.commentaire || undefined });
 
 /** Gommette réduite à ce qui se répercute. */
 const sigPoint = (p) => ({ cible: p.cible, x: p.x, y: p.y, ...(p.texte ? { texte: p.texte } : {}) });

@@ -382,6 +382,28 @@ body.sans-defilement { overflow: hidden; }
 .numero { display: inline-block; font-size: .7em; font-weight: 700; vertical-align: middle; padding: 1px 7px; border-radius: 6px; background: var(--texte); color: var(--surface); margin-left: 4px; }
 .marque span { min-width: 0; }
 .marque strong, .marque small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Contrôles */
+.art.controle .case { cursor: default; }
+.picto-ctl { width: 26px; text-align: center; font-size: 1.2rem; color: var(--bleu); flex: none; }
+.art.controle.coche .picto-ctl { color: var(--vert); }
+.art.controle.ecart .picto-ctl, .ctl-txt { color: var(--orange); }
+.ctl-txt { font-size: .8rem; font-weight: 600; }
+.ctl-valeur { display: inline-flex; align-items: center; gap: 4px; }
+.champ-ctl { font: inherit; width: 84px; text-align: center; padding: 8px; border-radius: 8px; border: 1px solid var(--bord); background: var(--surface); color: var(--texte); }
+.champ-ctl.libre { width: 160px; text-align: left; }
+.art.controle.ecart .champ-ctl { border: 2px solid var(--orange); }
+.unite { color: var(--doux); font-size: .9rem; }
+.oui-non { display: inline-flex; gap: 6px; }
+.oui-non .choisi-oui { background: var(--vert); border-color: var(--vert); color: #fff; }
+.oui-non .choisi-non { background: var(--orange); border-color: var(--orange); color: #fff; }
+.type-ctl { font-size: .78rem; color: var(--bleu); font-weight: 600; margin-right: 4px; }
+.panneau .ed-param { display: inline-flex; align-items: center; gap: 4px; margin: 0 !important; font-size: .8rem; font-weight: 400; color: var(--doux); }
+.panneau .ed-param input { width: 56px !important; padding: 4px 6px !important; margin: 0 !important; display: inline-block !important; }
+.menu-controles { position: relative; }
+.menu-controles summary { list-style: none; cursor: pointer; }
+.menu-controles summary::-webkit-details-marker { display: none; }
+.liste-controles { display: flex; flex-direction: column; gap: 4px; position: absolute; z-index: 20; background: var(--surface); border: 1px solid var(--bord); border-radius: 10px; padding: 6px; margin-top: 4px; box-shadow: 0 6px 18px rgba(0,0,0,.15); min-width: 200px; }
+.liste-controles .bouton { justify-content: flex-start; text-align: left; }
 
 </style>
 </head>
@@ -817,6 +839,93 @@ function chercher(noms, saisie, max = 8) {
     .slice(0, max).map((x) => x.n);
 }
 
+// ===== js/controles.js =====
+// Contrôles (repris de MySMUR) : à la place d'une quantité, une valeur à relever à chaque vérification.
+// Fonctions pures, testées dans tests/controles.test.mjs.
+//
+//   oui    : Oui / Non (branchement secteur, test effectué) ; conforme si « Oui »
+//   niveau : pourcentage 0 à 100 (batterie, carburant) ; conforme si ≥ seuil
+//   mesure : nombre avec unité (température, pression, kilométrage) ; conforme entre min et max s'ils sont donnés
+//   texte  : valeur libre (n° de série, remarque) ; conforme dès qu'elle est remplie
+//
+// Un contrôle est un article : { id, nom, controle, unite?, min?, max?, seuil?, facultatif?, vue? }.
+
+const CONTROLES = {
+  oui: { nom: 'Oui / Non', aide: 'branchement secteur, test effectué' },
+  niveau: { nom: 'Niveau (%)', aide: 'batterie, carburant : alerte sous un seuil' },
+  mesure: { nom: 'Mesure', aide: 'nombre avec unité, plage facultative' },
+  texte: { nom: 'Valeur libre', aide: 'texte à relever' },
+};
+
+/** Contrôles proposés en mode Modifier (« + Contrôle »). */
+const MODELES_CONTROLE = [
+  { libelle: 'Branchement secteur', nom: 'Branché sur secteur', controle: 'oui' },
+  { libelle: 'Niveau de batterie', nom: 'Niveau de batterie', controle: 'niveau', seuil: 50 },
+  { libelle: 'Température', nom: 'Température', controle: 'mesure', unite: '°C', min: 2, max: 8 },
+  { libelle: 'Niveau de carburant', nom: 'Niveau de carburant', controle: 'niveau', seuil: 25 },
+  { libelle: 'Kilométrage', nom: 'Kilométrage', controle: 'mesure', unite: 'km' },
+  { libelle: 'Autre mesure', nom: 'Mesure', controle: 'mesure', unite: '' },
+  { libelle: 'Oui / Non', nom: 'Test effectué', controle: 'oui' },
+  { libelle: 'Valeur libre', nom: 'Valeur', controle: 'texte' },
+];
+
+const estControle = (a) => Boolean(a && CONTROLES[a.controle]);
+
+const nombreOuRien = (v) => {
+  if (v === undefined || v === null || String(v).trim() === '') return undefined;
+  const n = Number(String(v).replace(',', '.'));
+  return Number.isFinite(n) ? n : undefined;
+};
+
+/** Champs propres d'un contrôle (normaliserArticle les ajoute à l'article). */
+function champsControle(a) {
+  if (!estControle(a)) return {};
+  const r = { controle: a.controle };
+  if (a.controle === 'mesure') {
+    if (a.unite) r.unite = String(a.unite).slice(0, 12);
+    const min = nombreOuRien(a.min); const max = nombreOuRien(a.max);
+    if (min !== undefined) r.min = min;
+    if (max !== undefined) r.max = max;
+  }
+  if (a.controle === 'niveau') { const s = nombreOuRien(a.seuil); if (s !== undefined) r.seuil = Math.max(0, Math.min(100, s)); }
+  return r;
+}
+
+const fr = (n) => String(n).replace('.', ',');
+
+/** Ce qui est attendu, en clair (« 2 à 8 °C », « ≥ 50 % », « Oui »). */
+function texteAttente(a) {
+  if (a.controle === 'oui') return 'Oui';
+  if (a.controle === 'niveau') return a.seuil !== undefined ? `≥ ${fr(a.seuil)} %` : '%';
+  if (a.controle === 'mesure') {
+    const u = a.unite ? ` ${a.unite}` : '';
+    if (a.min !== undefined && a.max !== undefined) return `${fr(a.min)} à ${fr(a.max)}${u}`;
+    if (a.min !== undefined) return `≥ ${fr(a.min)}${u}`;
+    if (a.max !== undefined) return `≤ ${fr(a.max)}${u}`;
+    return a.unite || '';
+  }
+  return '';
+}
+
+/**
+ * Valeur relevée → { ok, libelle, vide, invalide }. Vide : rien de saisi (non conforme, sauf facultatif).
+ * Pour « oui », la valeur est 'oui' ou 'non'.
+ */
+function evaluer(a, valeur) {
+  const v = String(valeur === undefined || valeur === null ? '' : valeur).trim();
+  if (!v) return { ok: false, vide: true, libelle: '' };
+  if (a.controle === 'oui') return { ok: v === 'oui', libelle: v === 'oui' ? 'Oui' : 'Non' };
+  if (a.controle === 'texte') return { ok: true, libelle: v };
+  const n = nombreOuRien(v);
+  if (n === undefined) return { ok: false, invalide: true, libelle: v };
+  if (a.controle === 'niveau') {
+    if (n < 0 || n > 100) return { ok: false, invalide: true, libelle: `${fr(n)} %` };
+    return { ok: a.seuil === undefined || n >= a.seuil, libelle: `${fr(n)} %` };
+  }
+  const ok = (a.min === undefined || n >= a.min) && (a.max === undefined || n <= a.max);
+  return { ok, libelle: `${fr(n)}${a.unite ? ` ${a.unite}` : ''}` };
+}
+
 // ===== js/arbre.js =====
 // Arbre récursif de contenants. Repris de MySMUR (enfants, chemin, descendants, primaireDe, bilan,
 // articleIncomplet, remonterApresValidation), sans les modules propres à MySMUR (ambulancier, désarmement,
@@ -825,6 +934,7 @@ function chercher(noms, saisie, max = 8) {
 // L'arbre est une table à plat : chaque contenant porte `parent` ('' pour une racine) et `ordre`.
 // Amélioration par rapport à MySMUR : un index parent → enfants est construit une fois (classe Arbre),
 // au lieu de refiltrer toute la table à chaque appel.
+
 
 
 const ID = /^[a-z0-9]{6,16}$/;
@@ -853,6 +963,7 @@ function normaliserArticle(a) {
     ...(a.quantiteMin ? { quantiteMin: true } : {}),
     ...(a.commentaire ? { commentaire: String(a.commentaire) } : {}),
     ...(VUE.test(String(a.vue || '')) ? { vue: String(a.vue) } : {}),
+    ...champsControle(a), // contrôle : valeur à relever (controles.js)
   };
 }
 
@@ -1118,6 +1229,7 @@ function verifsParScelle(arbre, c, ctx, avecPer = true) {
       const derniere = etat.verifs[d.id];
       const absents = new Set(derniere ? (derniere.manquants || []).map((m) => m.id) : []);
       const articles = aCocher(d).map((a) => {
+        if (estControle(a)) return { id: a.id, nom: a.nom, controle: a.controle, ok: !absents.has(a.id), valeur: '', libelle: 'non relevé (scellé)', ...(a.facultatif ? { facultatif: true } : {}) };
         const att = attendue(a);
         return {
           id: a.id, nom: a.nom, ok: !absents.has(a.id), ...(a.facultatif ? { facultatif: true } : {}),
@@ -1270,7 +1382,7 @@ function racineExemplaire(t, id) {
 
 /** Article réduit à ce qui se répercute. */
 const sigArticle = (a) => (a.separateur ? { separateur: true, nom: a.nom, vue: a.vue || undefined }
-  : { vue: a.vue || undefined, nom: a.nom, quantite: String(a.quantite || ''), peremption: a.peremption === true, quantiteMin: a.quantiteMin === true || undefined, facultatif: a.facultatif === true || undefined, commentaire: a.commentaire || undefined });
+  : { vue: a.vue || undefined, controle: a.controle, unite: a.unite, min: a.min, max: a.max, seuil: a.seuil, nom: a.nom, quantite: String(a.quantite || ''), peremption: a.peremption === true, quantiteMin: a.quantiteMin === true || undefined, facultatif: a.facultatif === true || undefined, commentaire: a.commentaire || undefined });
 
 /** Gommette réduite à ce qui se répercute. */
 const sigPoint = (p) => ({ cible: p.cible, x: p.x, y: p.y, ...(p.texte ? { texte: p.texte } : {}) });
@@ -2971,10 +3083,11 @@ function brouillon(c) {
     const coches = {};
     if (v) {
       const manquants = new Set(v.manquants.map((m) => m.id));
-      aCocher(c).forEach((a) => { if (!manquants.has(a.id)) coches[a.id] = true; });
+      aCocher(c).forEach((a) => { if (!manquants.has(a.id) && !estControle(a)) coches[a.id] = true; }); // un contrôle se relève à chaque fois
     }
-    brouillons.liste[c.id] = { coches, quantites: {}, dates: {}, invalides: {}, remarque: v ? v.remarque : '' };
+    brouillons.liste[c.id] = { coches, quantites: {}, dates: {}, invalides: {}, valeurs: {}, remarque: v ? v.remarque : '' };
   }
+  if (!brouillons.liste[c.id].valeurs) brouillons.liste[c.id].valeurs = {};
   return brouillons.liste[c.id];
 }
 
@@ -2990,6 +3103,11 @@ function texteQuantite(trouve, attendu, min) { return `${trouve}/${min ? '≥' :
 
 /** Ce que la vérification en cours relève pour un article. */
 function articleDuJour(c, a, b) {
+  if (estControle(a)) {
+    const valeur = (b.valeurs || {})[a.id] ?? '';
+    const r = evaluer(a, valeur);
+    return { id: a.id, nom: a.nom, controle: a.controle, valeur: String(valeur), libelle: r.libelle, ok: r.ok, ...(a.facultatif ? { facultatif: true } : {}) };
+  }
   const att = attendue(a);
   return {
     id: a.id, nom: a.nom, ok: Boolean(b.coches[a.id]), ...(a.facultatif ? { facultatif: true } : {}),
@@ -2997,9 +3115,32 @@ function articleDuJour(c, a, b) {
     ...(suiviPeremption(a) && voitPer() ? { peremption: dateCourante(c, a, b) } : {}),
   };
 }
-const libelleManquant = (a) => (a.ok && a.attendu !== undefined ? `${a.nom} (${texteQuantite(a.quantite, a.attendu, a.min)})` : a.nom);
+const libelleManquant = (a) => (a.controle ? `${a.nom} (${a.libelle || 'non relevé'})` : a.ok && a.attendu !== undefined ? `${a.nom} (${texteQuantite(a.quantite, a.attendu, a.min)})` : a.nom);
+
+/** Ligne d'un contrôle à la vérification : la valeur à relever à la place de la case et de la quantité. */
+function ligneControle(c, a, b) {
+  const valeur = (b.valeurs || {})[a.id] ?? '';
+  const r = evaluer(a, valeur);
+  const etatV = r.vide ? '' : r.ok ? 'ok' : 'ecart';
+  const attente = texteAttente(a);
+  let champ;
+  if (a.controle === 'oui') {
+    champ = `<span class="oui-non" role="group" aria-label="${e(a.nom)}">
+      <button type="button" class="bouton petit${valeur === 'oui' ? ' choisi-oui' : ''}" data-act="ctl-choix" data-art="${a.id}" data-valeur="oui" aria-pressed="${valeur === 'oui'}">Oui</button>
+      <button type="button" class="bouton petit${valeur === 'non' ? ' choisi-non' : ''}" data-act="ctl-choix" data-art="${a.id}" data-valeur="non" aria-pressed="${valeur === 'non'}">Non</button></span>`;
+  } else {
+    const num = a.controle !== 'texte';
+    champ = `<span class="ctl-valeur"><input class="champ-ctl${num ? '' : ' libre'}" data-act="ctl" data-art="${a.id}" value="${e(valeur)}" ${num ? 'inputmode="decimal"' : ''} placeholder="${num ? '—' : 'Valeur'}" aria-label="${e(a.nom)}">${a.controle === 'niveau' ? '<span class="unite">%</span>' : a.unite ? `<span class="unite">${e(a.unite)}</span>` : ''}</span>`;
+  }
+  return `<li class="art controle ${etatV === 'ok' ? 'coche' : ''} ${etatV === 'ecart' ? 'ecart' : ''}" data-ligne="${a.id}">
+    <span class="case"><span class="picto-ctl" aria-hidden="true">◎</span>
+      <span class="nom">${e(a.nom)}${attente && a.controle !== 'oui' ? ` <span class="attendu">${e(attente)}</span>` : ''}${a.facultatif ? ' <span class="fac">facultatif</span>' : ''}</span></span>
+    <span class="saisies">${champ}${etatV === 'ecart' ? `<span class="ctl-txt">${r.invalide ? 'Valeur non reconnue' : 'Hors norme'}</span>` : ''}</span>
+  </li>`;
+}
 
 function ligneArticle(c, a, b, seuil) {
+  if (estControle(a)) return ligneControle(c, a, b);
   if (a.separateur) return `<li class="sep${a.nom ? '' : ' sep-vide'}" ${a.nom ? '' : 'aria-hidden="true"'}>${e(a.nom)}</li>`;
   const att = attendue(a);
   const coche = Boolean(b.coches[a.id]);
@@ -3042,6 +3183,16 @@ function ligneEdition(a, c) {
   if (a.separateur) {
     return `<li class="edition sep-edition${a.nom ? '' : ' sans-titre'}" data-art-li="${a.id}">${poignee}<input class="ed-nom" data-act="art-nom" data-art="${a.id}" value="${e(a.nom)}" aria-label="Intertitre" placeholder="Séparation (titre facultatif)" enterkeyhint="next">${suppr}${choixVue(a, c) ? `<span class="options">${choixVue(a, c)}</span>` : ''}</li>`;
   }
+  if (estControle(a)) {
+    const nombre = (cle, lib, ph) => `<label class="ed-param">${lib} <input data-act="art-param" data-cle="${cle}" data-art="${a.id}" value="${e(a[cle] ?? '')}" inputmode="decimal" placeholder="${ph}"></label>`;
+    const params = a.controle === 'mesure' ? `<label class="ed-param">Unité <input data-act="art-param" data-cle="unite" data-art="${a.id}" value="${e(a.unite || '')}" placeholder="°C, km…"></label>${nombre('min', 'Min', '—')}${nombre('max', 'Max', '—')}`
+      : a.controle === 'niveau' ? nombre('seuil', 'Alerte sous', '%') : '';
+    return `<li class="edition edition-controle" data-art-li="${a.id}">${poignee}
+      <input class="ed-nom" data-act="art-nom" data-art="${a.id}" value="${e(a.nom)}" aria-label="Contrôle" placeholder="Contrôle" enterkeyhint="next">
+      ${suppr}
+      <span class="options"><span class="type-ctl">◎ ${e(CONTROLES[a.controle].nom)}</span>${params}${puce('art-fac', a, 'facultatif', 'Facultatif', 'Absence non comptée comme manquant')}${choixVue(a, c)}</span>
+    </li>`;
+  }
   return `<li class="edition" data-art-li="${a.id}">${poignee}
     <input class="ed-nom" data-act="art-nom" data-art="${a.id}" value="${e(a.nom)}" aria-label="Article" placeholder="Article" list="catalogue-pharma" enterkeyhint="next">
     ${suppr}
@@ -3059,6 +3210,9 @@ function blocSaisieRapide(c) {
       <div class="actions ajout-sep">
         <button type="button" class="bouton petit" data-act="art-sep" data-titre="1">＋ Intertitre</button>
         <button type="button" class="bouton petit" data-act="art-sep">＋ Séparation</button>
+        <details class="menu-controles"><summary class="bouton petit">＋ Contrôle</summary>
+          <div class="liste-controles">${MODELES_CONTROLE.map((m, i) => `<button type="button" class="bouton petit" data-act="ctl-ajout" data-modele="${i}">${e(m.libelle)}</button>`).join('')}</div>
+        </details>
       </div>
       <div class="options-rapide"><label class="puce"><input type="checkbox" data-act="rapide-per" ${perRapide ? 'checked' : ''}><span>Péremption par défaut</span></label>
       ${c && vuesDe(c).length > 1 ? `<label class="puce"><input type="checkbox" data-act="rapide-vue" ${rattacherVue ? 'checked' : ''}><span>Rattacher à « ${e(vueCourante(c).nom)} »</span></label>` : ''}</div>
@@ -3470,6 +3624,7 @@ function ecranInventaire(id) {
     </section>`;
   } else if (estType && articles.length) {
     liste = `<section class="panneau"><h2>Liste du type</h2><ul class="liste">${c.articles.map((a) => (a.separateur ? `<li class="sep${a.nom ? '' : ' sep-vide'}">${e(a.nom)}</li>`
+      : estControle(a) ? `<li class="art"><span class="nom">◎ ${e(a.nom)} <span class="attendu">${e(texteAttente(a))}</span> <span class="fac">contrôle</span></span></li>`
       : `<li class="art"><span class="nom">${e(a.nom)} <span class="attendu">× ${a.quantiteMin ? '≥ ' : ''}${e(a.quantite)}</span>${a.peremption ? ' <span class="fac">péremption</span>' : ''}${a.facultatif ? ' <span class="fac">facultatif</span>' : ''}</span></li>`)).join('')}</ul></section>`;
   } else if (articles.length) {
     const vc = vueCourante(c);
@@ -3526,7 +3681,7 @@ function majLigne(c, a) {
 /** Coche tous les articles de la vue affichée (quantités attendues), ou les décoche tous s'ils l'étaient déjà. */
 function toutCocher(c) {
   const br = brouillon(c);
-  const ici = articlesDeVue(c, vueCourante(c).cle).filter((a) => !a.separateur);
+  const ici = articlesDeVue(c, vueCourante(c).cle).filter((a) => !a.separateur && !estControle(a)); // un contrôle se relève, il ne se coche pas
   const cocher = !ici.every((a) => br.coches[a.id]);
   ici.forEach((a) => { if (cocher) br.coches[a.id] = true; else { delete br.coches[a.id]; delete br.quantites[a.id]; } });
   confirmer = '';
@@ -4107,6 +4262,26 @@ function surClic(ev) {
     if (cible.dataset.titre) zone.querySelector(`[data-act="art-nom"][data-art="${sep.id}"]`)?.focus();
     return;
   }
+  if (act === 'ctl-ajout') {
+    const m = MODELES_CONTROLE[Number(cible.dataset.modele)];
+    if (!m) return;
+    const { libelle, ...champs } = m;
+    const ctl = { id: nouvelId(), quantite: '', peremption: false, ...champs };
+    if (vuesDe(c).length > 1 && rattacherVue) ctl.vue = cleVueArticle(vueCourante(c).cle);
+    c.articles.push(ctl);
+    enregistrer(c);
+    zone.querySelector(`[data-act="art-nom"][data-art="${ctl.id}"]`)?.select();
+    return;
+  }
+  if (act === 'ctl-choix') {
+    const br = brouillon(c);
+    const a = c.articles.find((x) => x.id === idA);
+    if (!a) return;
+    br.valeurs[idA] = br.valeurs[idA] === cible.dataset.valeur ? '' : cible.dataset.valeur; // retoucher le choix l'annule
+    if (br.valeurs[idA]) br.coches[idA] = true; else delete br.coches[idA];
+    confirmer = ''; sauver.brouillons(brouillons);
+    rendre({ garder: true }); return;
+  }
   if (act === 'toutes-vues') { toutesLesVues = !toutesLesVues; rendre({ garder: true }); return; }
   if (act === 'tout-cocher') { toutCocher(c); return; }
   if (act === 'art-annuler') {
@@ -4169,6 +4344,20 @@ function surChangement(ev) {
   const a = c.articles.find((x) => x.id === idA);
   const br = brouillon(c);
   // Saisie de la vérification : on ne redessine que la ligne, pour garder le fil de la saisie.
+  if (act === 'ctl') {
+    br.valeurs[idA] = t.value.trim();
+    if (br.valeurs[idA]) br.coches[idA] = true; else delete br.coches[idA];
+    confirmer = ''; sauver.brouillons(brouillons);
+    // On redessine (conforme / hors norme) sans perdre le champ où l'on vient d'aller.
+    // (après coup : le changement part avant que le curseur arrive dans le champ suivant)
+    setTimeout(() => {
+      const f = document.activeElement;
+      const cle = f && f.dataset && f.dataset.act ? `[data-act="${f.dataset.act}"]${f.dataset.art ? `[data-art="${f.dataset.art}"]` : ''}` : '';
+      rendre({ garder: true });
+      if (cle) zone.querySelector(cle)?.focus({ preventScroll: true });
+    }, 0);
+    return;
+  }
   if (act === 'coche') { br.coches[idA] = t.checked; if (!t.checked) delete br.quantites[idA]; }
   else if (act === 'qte') { br.quantites[idA] = t.value === '' ? '' : Math.max(0, Number(t.value)); if (t.value !== '') br.coches[idA] = true; }
   else if (act === 'date') {
@@ -4213,6 +4402,14 @@ function surChangement(ev) {
   if (act === 'art-per') a.peremption = t.checked;
   if (act === 'art-min') { if (t.checked) a.quantiteMin = true; else delete a.quantiteMin; }
   if (act === 'art-fac') { if (t.checked) a.facultatif = true; else delete a.facultatif; }
+  if (act === 'art-param') {
+    const cle = t.dataset.cle;
+    if (cle === 'unite') { if (t.value.trim()) a.unite = t.value.trim(); else delete a.unite; } else {
+      const n = Number(t.value.replace(',', '.'));
+      if (t.value.trim() === '' || !Number.isFinite(n)) delete a[cle]; else a[cle] = n;
+    }
+    enregistrer(c); return;
+  }
   if (act === 'art-vue') { if (t.value) a.vue = t.value; else delete a.vue; enregistrer(c); return; }
   enregistrer(c, false);
 }

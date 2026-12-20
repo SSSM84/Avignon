@@ -3,7 +3,7 @@
 const CACHE = 'checklist-sds84-v29';
 const FICHIERS = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
-  'js/app.js', 'js/arbre.js', 'js/dates.js', 'js/stockage.js', 'js/demo.js', 'js/types.js', 'js/synchro.js', 'js/photos.js', 'js/config.js', 'js/pharmacie.js', 'js/recadrage.js', 'js/bibliotheque.js', 'js/saisie.js',
+  'js/app.js', 'js/arbre.js', 'js/dates.js', 'js/stockage.js', 'js/demo.js', 'js/types.js', 'js/synchro.js', 'js/photos.js', 'js/config.js', 'js/pharmacie.js', 'js/recadrage.js', 'js/bibliotheque.js', 'js/saisie.js', 'js/controles.js',
   'icons/icone.svg', 'icons/icone-192.png', 'icons/icone-512.png', 'icons/apple-touch-icon.png',
 ];
 

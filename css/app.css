@@ -373,3 +373,25 @@ body.sans-defilement { overflow: hidden; }
 .numero { display: inline-block; font-size: .7em; font-weight: 700; vertical-align: middle; padding: 1px 7px; border-radius: 6px; background: var(--texte); color: var(--surface); margin-left: 4px; }
 .marque span { min-width: 0; }
 .marque strong, .marque small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Contrôles */
+.art.controle .case { cursor: default; }
+.picto-ctl { width: 26px; text-align: center; font-size: 1.2rem; color: var(--bleu); flex: none; }
+.art.controle.coche .picto-ctl { color: var(--vert); }
+.art.controle.ecart .picto-ctl, .ctl-txt { color: var(--orange); }
+.ctl-txt { font-size: .8rem; font-weight: 600; }
+.ctl-valeur { display: inline-flex; align-items: center; gap: 4px; }
+.champ-ctl { font: inherit; width: 84px; text-align: center; padding: 8px; border-radius: 8px; border: 1px solid var(--bord); background: var(--surface); color: var(--texte); }
+.champ-ctl.libre { width: 160px; text-align: left; }
+.art.controle.ecart .champ-ctl { border: 2px solid var(--orange); }
+.unite { color: var(--doux); font-size: .9rem; }
+.oui-non { display: inline-flex; gap: 6px; }
+.oui-non .choisi-oui { background: var(--vert); border-color: var(--vert); color: #fff; }
+.oui-non .choisi-non { background: var(--orange); border-color: var(--orange); color: #fff; }
+.type-ctl { font-size: .78rem; color: var(--bleu); font-weight: 600; margin-right: 4px; }
+.panneau .ed-param { display: inline-flex; align-items: center; gap: 4px; margin: 0 !important; font-size: .8rem; font-weight: 400; color: var(--doux); }
+.panneau .ed-param input { width: 56px !important; padding: 4px 6px !important; margin: 0 !important; display: inline-block !important; }
+.menu-controles { position: relative; }
+.menu-controles summary { list-style: none; cursor: pointer; }
+.menu-controles summary::-webkit-details-marker { display: none; }
+.liste-controles { display: flex; flex-direction: column; gap: 4px; position: absolute; z-index: 20; background: var(--surface); border: 1px solid var(--bord); border-radius: 10px; padding: 6px; margin-top: 4px; box-shadow: 0 6px 18px rgba(0,0,0,.15); min-width: 200px; }
+.liste-controles .bouton { justify-content: flex-start; text-align: left; }
