@@ -212,3 +212,13 @@ test('exemplaires numérotés par type, numéros existants gardés', async () =>
   e1.parent = 'vlicarpe';
   assert.equal(normaliser(e1).numero, 6);
 });
+
+test('scellable réglé sur le type : répercuté sur les exemplaires', () => {
+  const t = table();
+  const e = copierDepuisModele(t, t.typesaca, 'vliavign', 0);
+  assert.equal(e.scellable, undefined);
+  t.typesaca.scellable = true;
+  assert.equal(enRetard(t, e), true);
+  repercuter(t, e, t.typesaca, false, true);
+  assert.equal(e.scellable, true);
+});

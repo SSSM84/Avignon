@@ -2465,7 +2465,7 @@ function choisirDansBibliotheque(options = {}) {
 // des péremptions, historique et réglages.
 
 
-const VERSION = '0.13.1';
+const VERSION = '0.13.2';
 const QUALITES = ['Infirmier', 'Médecin', 'Sapeur-pompier', 'Pharmacien', 'Autre'];
 
 let structure; let etat; let brouillons; let agent; let prefs; let arbre;
@@ -3297,7 +3297,8 @@ function outilsContenant(c) {
     <label>Nom <input data-act="c-nom" value="${e(c.nom)}"></label>
     ${estVecteur ? `<label>Nature <select data-act="c-lieu"><option value="" ${c.lieu ? '' : 'selected'}>Véhicule</option><option value="1" ${c.lieu ? 'selected' : ''}>Pharmacie, réserve, local</option></select></label>` : ''}
     ${estVecteur ? `<label>Centre <select data-act="c-centre">${Object.values(structure.centres).map((x) => `<option value="${x.id}" ${x.id === c.centre ? 'selected' : ''}>${e(x.nom)}</option>`).join('')}</select></label>`
-    : c.modele ? '' : `<label>Type <select data-act="c-cat">
+    : c.modele ? `<label class="option-ligne"><input type="checkbox" data-act="c-scel" ${c.scellable ? 'checked' : ''}> Scellable : chaque exemplaire est fermé par un scellé une fois vérifié</label>
+      <p class="aide">Le réglage part dans les exemplaires quand on répercute le type.</p>` : `<label>Type <select data-act="c-cat">
       <option value="" ${!c.categorie ? 'selected' : ''}>Poche, compartiment</option>
       <option value="immobile" ${c.categorie === 'immobile' ? 'selected' : ''}>Fixe (coffre, tiroir, placard)</option>
       <option value="mobile" ${c.categorie === 'mobile' ? 'selected' : ''}>Mobile (sac, ampoulier)</option></select></label>
