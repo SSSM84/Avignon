@@ -3,7 +3,7 @@
 Le Raspberry Pi déploie automatiquement à chaque changement de `main` (voir `deploiement/RASPBERRY-PI.md` dans SSSM84/Backend).
 À la main, les fichiers à coller dans l'éditeur Apps Script (script.google.com) sont :
 
-1. **Code.gs** et **Comptes.gs** : copier les deux fichiers du dépôt [SSSM84/Backend](https://github.com/SSSM84/Backend).
+1. **Code.gs**, **Comptes.gs**, **Pharmacie.gs** et **Bibliotheque.gs** : créer un fichier de script par fichier (menu `+` › **Script**, même nom sans `.gs`) et y coller le contenu du dépôt [SSSM84/Backend](https://github.com/SSSM84/Backend).
 2. **Index** : menu `+` › **HTML**, nommer le fichier `Index` (sans `.html`), y coller tout `Index.html`.
 3. Enregistrer, choisir la fonction **`installer`** dans la liste en haut, **Exécuter**, accepter les autorisations.
    Cela crée le classeur « Check-list SDS84 — données » et le dossier « Check-list SDS84 photos » dans le Drive
@@ -19,7 +19,7 @@ Le Raspberry Pi déploie automatiquement à chaque changement de `main` (voir `d
    - Qui a accès : **Tout le monde** (nécessaire pour l'appli sur GitHub Pages ; c'est la connexion de l'appli qui protège les données).
 6. Ouvrir l'URL `/exec` sur le téléphone. Dans **Réglages**, « Charger la démonstration » envoie les données fictives au serveur (facultatif).
 
-À chaque mise à jour du code : coller les deux fichiers, puis **Déployer › Gérer les déploiements › Modifier › Nouvelle version** (l'URL ne change pas).
+À chaque mise à jour du code : recoller les fichiers `.gs` et `Index.html`, puis **Déployer › Gérer les déploiements › Modifier › Nouvelle version** (l'URL ne change pas).
 
 `Index.html` est généré : ne pas le modifier à la main. Modifier les fichiers de `js/` et `css/`, puis `node apps-script/construire.mjs`.
 
