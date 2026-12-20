@@ -342,3 +342,14 @@ export function reordonnerPartie(liste, ordreVisible) {
   const file = ordreVisible.filter((id) => parId.has(id));
   return liste.map((a) => (visibles.has(a.id) ? parId.get(file.shift()) : a));
 }
+
+/** Vérification faite par le scellé : marquée sur l'appareil, reconnue à sa remarque « Scellé : … » sinon (comme MySMUR). */
+export const verifScellee = (v) => Boolean(v) && (v.scelle === true || /^Scellé :/.test(v.remarque || ''));
+
+/** Contenant scellable resté fermé sur la période : toutes ses listes ont été validées par le scellé. */
+export function sousScelle(arbre, c, ctx) {
+  if (!c || !c.scellable) return false;
+  const { etat, aujourdhui, periodicite = 1 } = ctx;
+  const listes = arbre.descendants(c.id).filter((d) => aCocher(d).length && !arbre.dansUnModele(d.id));
+  return listes.length > 0 && listes.every((d) => verifScellee(verifEnCours(etat.verifs[d.id], aujourdhui, periodicite)));
+}

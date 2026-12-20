@@ -378,8 +378,7 @@ body.sans-defilement { overflow: hidden; }
 .liste .sep.sep-vide { padding: 0; margin: 10px 0 6px; border-bottom: 2px solid var(--bord); height: 0; }
 .sep-edition.sans-titre .ed-nom { border-style: dashed !important; font-weight: 400 !important; text-transform: none !important; }
 .ajout-sep { margin: 0; gap: 8px; }
-.gom-cadenas { position: absolute; bottom: -8px; left: -8px; width: 20px; height: 20px; border-radius: 10px; display: flex; align-items: center; justify-content: center;
-  background: #37474f; color: #fff; border: 2px solid #fff; }
+.gom-cadenas { display: flex; align-items: center; justify-content: center; }
 .numero { display: inline-block; font-size: .7em; font-weight: 700; vertical-align: middle; padding: 1px 7px; border-radius: 6px; background: var(--texte); color: var(--surface); margin-left: 4px; }
 .marque span { min-width: 0; }
 .marque strong, .marque small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1161,6 +1160,17 @@ function reordonnerPartie(liste, ordreVisible) {
   const parId = new Map(liste.map((a) => [a.id, a]));
   const file = ordreVisible.filter((id) => parId.has(id));
   return liste.map((a) => (visibles.has(a.id) ? parId.get(file.shift()) : a));
+}
+
+/** Vérification faite par le scellé : marquée sur l'appareil, reconnue à sa remarque « Scellé : … » sinon (comme MySMUR). */
+const verifScellee = (v) => Boolean(v) && (v.scelle === true || /^Scellé :/.test(v.remarque || ''));
+
+/** Contenant scellable resté fermé sur la période : toutes ses listes ont été validées par le scellé. */
+function sousScelle(arbre, c, ctx) {
+  if (!c || !c.scellable) return false;
+  const { etat, aujourdhui, periodicite = 1 } = ctx;
+  const listes = arbre.descendants(c.id).filter((d) => aCocher(d).length && !arbre.dansUnModele(d.id));
+  return listes.length > 0 && listes.every((d) => verifScellee(verifEnCours(etat.verifs[d.id], aujourdhui, periodicite)));
 }
 
 // ===== js/types.js =====
@@ -2666,7 +2676,7 @@ function carte(c, ctxC) {
   const cat = CATEGORIES[c.categorie] && c.categorie !== 'primaire' ? `<span class="cat">${e(CATEGORIES[c.categorie].nom)}</span>` : '';
   return `<a class="carte ${b.classe}${vignetteDe(c) ? ' avec-photo' : ''}" href="#inv=${c.id}">
     ${vignetteDe(c) ? `<img class="vignette" data-photo="${e(vignetteDe(c))}" alt="">` : ''}
-    <span class="carte-titre">${e(c.nom) || '<em>Sans nom</em>'}${etiquetteNumero(c)} ${cat}${c.scellable ? ' <span class="cat">🔒 Scellable</span>' : ''}</span>
+    <span class="carte-titre">${e(c.nom) || '<em>Sans nom</em>'}${etiquetteNumero(c)} ${cat}${sousScelle(arbre, c, ctxC) ? ' <span class="cat">🔒 Scellé</span>' : ''}</span>
     <span class="carte-etat">${texteEtat(b)}</span>
     ${b.total ? `<span class="barre"><span style="width:${pct}%"></span></span>` : ''}
     ${badges(b)}
@@ -3141,8 +3151,8 @@ function vueCourante(c) {
 /** Vignette d'un contenant (menu, cartes) : la sienne, sinon la photo de sa première vue. */
 const vignetteDe = (c) => c.vignette || vuesDe(c).map((v) => v.photo).find(Boolean) || '';
 
-/** Cadenas posé sur la gommette d'un contenant scellable. */
-const CADENAS = '<span class="gom-cadenas" aria-hidden="true"><svg viewBox="0 0 24 24" width="12" height="12"><path fill="currentColor" d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5Zm-3 8V7a3 3 0 0 1 6 0v3H9Z"/></svg></span>';
+/** Cadenas à la place du texte de la gommette : contenant validé par son scellé intact (comme MySMUR). */
+const CADENAS = '<span class="gom-cadenas" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5Zm-3 8V7a3 3 0 0 1 6 0v3H9Z"/></svg></span>';
 
 function blocPhoto(c, cx) {
   const vues = vuesDe(c);
@@ -3160,7 +3170,7 @@ function blocPhoto(c, cx) {
     const cible = arbre.contenant(p.cible);
     const b = arbre.dansUnModele(cible.id) ? null : bilan(arbre, cible.id, cx);
     return `<a class="gommette ${b ? b.classe : 'type'}${gestion && aPoser === `g:${p.cible}` ? ' choisie' : ''}" href="#inv=${p.cible}" data-gommette="${p.cible}"
-      style="left:${(p.x * 100).toFixed(2)}%;top:${(p.y * 100).toFixed(2)}%" title="${e(cible.nom)}${e(texteNumero(cible))}${cible.scellable ? ' (scellé)' : ''}" aria-label="${e(cible.nom)}${e(texteNumero(cible))}${cible.scellable ? ', scellé' : ''}">${e(p.texte || '')}${cible.scellable ? CADENAS : ''}${voitPer() ? badgePer(b) : ''}</a>`;
+      style="left:${(p.x * 100).toFixed(2)}%;top:${(p.y * 100).toFixed(2)}%" title="${e(cible.nom)}${e(texteNumero(cible))}${b && sousScelle(arbre, cible, cx) ? ' (scellé, non ouvert)' : ''}" aria-label="${e(cible.nom)}${e(texteNumero(cible))}${b && sousScelle(arbre, cible, cx) ? ', scellé' : ''}">${b && sousScelle(arbre, cible, cx) ? CADENAS : e(p.texte || '')}${voitPer() ? badgePer(b) : ''}</a>`;
   }).join('')}
     ${fleches.map((f) => {
     const dest = vues.find((v) => v.cle === f.vers);

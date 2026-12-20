@@ -131,3 +131,19 @@ test('contenant scellé : validé sur la base de la dernière vérification', as
   assert.equal(r[1].manquants.length, 0);
   assert.match(r[1].remarque, /réputé complet/);
 });
+
+test('scellé : cadenas seulement si tout le contenu a été validé par le scellé', async () => {
+  const { Arbre, sousScelle, verifsParScelle } = await import('../js/arbre.js');
+  const C = {
+    sacaaaa1: { id: 'sacaaaa1', parent: '', nom: 'Sac', ordre: 0, scellable: true, articles: [] },
+    pocheaa1: { id: 'pocheaa1', parent: 'sacaaaa1', nom: 'Poche', ordre: 0, articles: [{ id: 'arta0001', nom: 'Garrot', quantite: '1' }] },
+  };
+  const arbre = new Arbre(C);
+  const ctx = { etat: { verifs: {}, peremptions: {}, historique: [] }, aujourdhui: '2026-12-20', periodicite: 1 };
+  assert.equal(sousScelle(arbre, C.sacaaaa1, ctx), false);
+  ctx.etat.verifs.pocheaa1 = { date: '2026-12-20T09:00:00', agent: 'X', manquants: [], remarque: '' };
+  assert.equal(sousScelle(arbre, C.sacaaaa1, ctx), false); // ouvert et vérifié
+  const [x] = verifsParScelle(arbre, C.sacaaaa1, { ...ctx, etat: { ...ctx.etat, verifs: {} } });
+  ctx.etat.verifs.pocheaa1 = { date: '2026-12-20T09:00:00', agent: 'X', manquants: [], remarque: x.remarque }; // relu du serveur
+  assert.equal(sousScelle(arbre, C.sacaaaa1, ctx), true);
+});
