@@ -163,3 +163,34 @@ test('vues et flèches : copiées et répercutées sur les exemplaires, gommette
   assert.equal(e.vues, undefined);
   assert.equal(e.fleches, undefined);
 });
+
+test('articles rattachés à une vue : filtrés par vue, répercutés sur les exemplaires', async () => {
+  const { articlesDeVue, reordonnerPartie, supprimerVue } = await import('../js/arbre.js');
+  const t = table();
+  const p = t.typpocha;
+  p.vues = [{ id: 'vuedessu', nom: 'Dessus', points: [], fleches: [] }];
+  p.articles = [
+    { id: 's1', nom: 'Cathéters', separateur: true },
+    { id: 'a1', nom: 'KT 18G', quantite: '2', vue: 'principale' },
+    { id: 'a2', nom: 'KT 20G', quantite: '4', vue: 'vuedessu' },
+    { id: 's2', nom: 'Divers', separateur: true },
+    { id: 'a3', nom: 'Garrot', quantite: '1' },
+    { id: 's3', nom: 'Dessus seulement', separateur: true, vue: 'vuedessu' },
+  ];
+  t.typpocha = normaliser(p);
+  const ids = (l) => l.map((a) => a.id).join(',');
+  assert.equal(ids(articlesDeVue(t.typpocha, '')), 's1,a1,s2,a3');
+  assert.equal(ids(articlesDeVue(t.typpocha, 'vuedessu')), 's1,a2,s2,a3,s3');
+  // Un exemplaire reçoit le rattachement, et ses évolutions dans le type.
+  const e = copierDepuisModele(t, t.typesaca, 'vliavign', 0);
+  const poche = enfantNomme(t, e.id, 'Poche perfusion');
+  assert.equal(poche.articles.find((a) => a.id === 'a2').vue, 'vuedessu');
+  t.typpocha.articles.find((a) => a.id === 'a3').vue = 'vuedessu';
+  repercuter(t, e, t.typesaca, false, true);
+  assert.equal(enfantNomme(t, e.id, 'Poche perfusion').articles.find((a) => a.id === 'a3').vue, 'vuedessu');
+  // Glisser dans une vue : les articles cachés gardent leur place.
+  assert.deepEqual(reordonnerPartie(t.typpocha.articles, ['s1', 'a3', 's2', 'a1']).map((a) => a.id), ['s1', 'a3', 'a2', 's2', 'a1', 's3']);
+  // Vue supprimée : ses articles reviennent dans toutes les vues.
+  supprimerVue(t.typpocha, 'vuedessu');
+  assert.equal(t.typpocha.articles.find((a) => a.id === 'a2').vue, undefined);
+});

@@ -5,7 +5,7 @@
 import { jour, analyserDate, afficherDate, etatPeremption } from './dates.js';
 import {
   Arbre, CATEGORIES, nouvelId, normaliser, aCocher, suiviPeremption, attendue, articleIncomplet,
-  bilan, apresValidation, alertesPeremption, verifsParScelle, datePeremption, verifEnCours, vuesDe, majVue, supprimerVue,
+  bilan, apresValidation, alertesPeremption, verifsParScelle, articlesDeVue, reordonnerPartie, cleVueArticle, datePeremption, verifEnCours, vuesDe, majVue, supprimerVue,
 } from './arbre.js';
 import { charger, sauver, ajouterAFile, mettreToutEnFile, exporter, importer, normaliserStructure, normaliserCentre, toutEffacer } from './stockage.js';
 import { synchroniser, avecServeur, prechargerPhotos, appelerApi, appelerConnecte, SessionRefusee } from './synchro.js';
@@ -20,7 +20,7 @@ import {
   exemplairesReels, racineExemplaire, LIBELLES,
 } from './types.js';
 
-export const VERSION = '0.10.2';
+export const VERSION = '0.11.0';
 const QUALITES = ['Infirmier', 'Médecin', 'Sapeur-pompier', 'Pharmacien', 'Autre'];
 
 let structure; let etat; let brouillons; let agent; let prefs; let arbre;
@@ -30,7 +30,9 @@ let infosInscription = null; // centres et fonctions proposés dans le formulair
 let listeComptes = null; // écran Comptes (administrateurs)
 let gestion = false;
 let ouverts = new Set(); // contenants scellables déclarés « ouverts » pendant cette visite : on fait la vérification
-let perRapide = false; // saisie rapide : péremption cochée par défaut pour les articles hors dotation pharmacie
+let perRapide = false;
+let toutesLesVues = false; // mode Modifier : montrer la liste de toutes les vues, pas seulement de la vue active
+let rattacherVue = true; // saisie rapide : rattacher les nouveaux articles à la vue active // saisie rapide : péremption cochée par défaut pour les articles hors dotation pharmacie
 let dernierRetire = null; // { contenant, article, index } : pour « Annuler » après une suppression d'article
 let aPoser = ''; // gestion : « g:<sous-contenant> » (gommette) ou « f:<clé de vue> » (flèche) à poser sur la photo
 let angleAPoser = 0; // direction d'une flèche pas encore posée
@@ -668,29 +670,40 @@ function ligneArticle(c, a, b, seuil) {
   </li>`;
 }
 
+/** Choix de la vue d'un article, si le contenant en a plusieurs. */
+function choixVue(a, c) {
+  const vues = vuesDe(c);
+  if (vues.length < 2) return '';
+  return `<select class="ed-vue" data-act="art-vue" data-art="${a.id}" aria-label="Vue de ${e(a.nom)}">
+    <option value="" ${a.vue ? '' : 'selected'}>Toutes les vues</option>
+    ${vues.map((v) => `<option value="${e(cleVueArticle(v.cle))}" ${a.vue === cleVueArticle(v.cle) ? 'selected' : ''}>${e(v.nom)}</option>`).join('')}
+  </select>`;
+}
+
 const puce = (act, a, cle, texte, titre) => `<label class="puce" title="${titre}"><input type="checkbox" data-act="${act}" data-art="${a.id}" ${a[cle] ? 'checked' : ''}><span>${texte}</span></label>`;
 
-function ligneEdition(a) {
+function ligneEdition(a, c) {
   const poignee = `<button type="button" class="poignee" data-act="art-glisser" data-art="${a.id}" aria-label="Déplacer ${e(a.nom)} (glisser, ou flèches haut/bas)" title="Glisser pour déplacer">⠿</button>`;
   const suppr = `<button type="button" class="mini danger" data-act="art-suppr" data-art="${a.id}" aria-label="Supprimer ${e(a.nom)}">✕</button>`;
   if (a.separateur) {
-    return `<li class="edition sep-edition" data-art-li="${a.id}">${poignee}<input class="ed-nom" data-act="art-nom" data-art="${a.id}" value="${e(a.nom)}" aria-label="Intertitre" placeholder="Intertitre" enterkeyhint="next">${suppr}</li>`;
+    return `<li class="edition sep-edition" data-art-li="${a.id}">${poignee}<input class="ed-nom" data-act="art-nom" data-art="${a.id}" value="${e(a.nom)}" aria-label="Intertitre" placeholder="Intertitre" enterkeyhint="next">${suppr}${choixVue(a, c) ? `<span class="options">${choixVue(a, c)}</span>` : ''}</li>`;
   }
   return `<li class="edition" data-art-li="${a.id}">${poignee}
     <input class="ed-nom" data-act="art-nom" data-art="${a.id}" value="${e(a.nom)}" aria-label="Article" placeholder="Article" list="catalogue-pharma" enterkeyhint="next">
     ${suppr}
-    <span class="options"><label class="ed-qte-l"><input class="ed-qte" data-act="art-qte" data-art="${a.id}" value="${e(a.quantite)}" aria-label="Quantité de ${e(a.nom)}" placeholder="Qté" inputmode="numeric" enterkeyhint="next"></label>${puce('art-per', a, 'peremption', 'Péremption', 'Date de péremption à relever')}${puce('art-min', a, 'quantiteMin', '≥ Min.', 'La quantité est un minimum')}${puce('art-fac', a, 'facultatif', 'Facultatif', 'Absence non comptée comme manquant')}</span>
+    <span class="options"><label class="ed-qte-l"><input class="ed-qte" data-act="art-qte" data-art="${a.id}" value="${e(a.quantite)}" aria-label="Quantité de ${e(a.nom)}" placeholder="Qté" inputmode="numeric" enterkeyhint="next"></label>${puce('art-per', a, 'peremption', 'Péremption', 'Date de péremption à relever')}${puce('art-min', a, 'quantiteMin', '≥ Min.', 'La quantité est un minimum')}${puce('art-fac', a, 'facultatif', 'Facultatif', 'Absence non comptée comme manquant')}${choixVue(a, c)}</span>
   </li>`;
 }
 
-function blocSaisieRapide() {
+function blocSaisieRapide(c) {
   return `<form class="saisie-rapide" data-form="art-rapide" autocomplete="off">
       <div class="ligne-rapide">
         <input name="ligne" data-act="rapide" placeholder="Ajouter : ex. 2 Cathéter 18G" aria-label="Ajouter un article" enterkeyhint="done" autocapitalize="sentences">
         <button class="bouton principal">Ajouter</button>
       </div>
       <ul class="suggestions" id="suggestions" role="listbox" hidden></ul>
-      <label class="puce"><input type="checkbox" data-act="rapide-per" ${perRapide ? 'checked' : ''}><span>Péremption par défaut</span></label>
+      <div class="options-rapide"><label class="puce"><input type="checkbox" data-act="rapide-per" ${perRapide ? 'checked' : ''}><span>Péremption par défaut</span></label>
+      ${c && vuesDe(c).length > 1 ? `<label class="puce"><input type="checkbox" data-act="rapide-vue" ${rattacherVue ? 'checked' : ''}><span>Rattacher à « ${e(vueCourante(c).nom)} »</span></label>` : ''}</div>
     </form>
     <details class="aide-saisie"><summary>Astuces de saisie</summary>
       <ul>
@@ -715,7 +728,8 @@ function produitsCatalogue() { return produitsDe(lignesPharmacie()); }
 function ajouterArticles(c, lus) {
   const produits = produitsCatalogue();
   const nouveaux = lus.map((x) => completerArticle(x, { produits, peremption: perRapide }))
-    .map((x) => (x.separateur ? { id: nouvelId(), nom: x.nom, separateur: true } : { id: nouvelId(), ...x }));
+    .map((x) => (x.separateur ? { id: nouvelId(), nom: x.nom, separateur: true } : { id: nouvelId(), ...x }))
+    .map((x) => (vuesDe(c).length > 1 && rattacherVue ? { ...x, vue: cleVueArticle(vueCourante(c).cle) } : x));
   if (!nouveaux.length) return 0;
   c.articles.push(...nouveaux);
   enregistrer(c);
@@ -1058,20 +1072,29 @@ function ecranInventaire(id) {
     liste = `<section class="panneau">
       <h2>Liste du contenant</h2>
       ${c.articles.length ? '' : '<p class="aide">Liste vide : tapez les articles un par un ci-dessous (Entrée pour ajouter), ou collez une liste.</p>'}
-      <ul class="liste liste-edition">${c.articles.map((a) => ligneEdition(a)).join('')}</ul>
+      ${vuesDe(c).length > 1 ? `<p class="aide">${toutesLesVues ? 'Articles de toutes les vues.' : `Articles de la vue « ${e(vueCourante(c).nom)} » et de toutes les vues.`}
+        <button type="button" class="lien-bouton" data-act="toutes-vues">${toutesLesVues ? 'Seulement la vue active' : 'Voir toutes les vues'}</button></p>` : ''}
+      <ul class="liste liste-edition">${(toutesLesVues ? c.articles : articlesDeVue(c, vueCourante(c).cle)).map((a) => ligneEdition(a, c)).join('')}</ul>
       <datalist id="catalogue-pharma">${catalogue(lignesPharmacie()).map((n) => `<option value="${e(n)}">`).join('')}</datalist>
-      ${blocSaisieRapide()}
+      ${blocSaisieRapide(c)}
     </section>`;
   } else if (estType && articles.length) {
     liste = `<section class="panneau"><h2>Liste du type</h2><ul class="liste">${c.articles.map((a) => (a.separateur ? `<li class="sep">${e(a.nom)}</li>`
       : `<li class="art"><span class="nom">${e(a.nom)} <span class="attendu">× ${a.quantiteMin ? '≥ ' : ''}${e(a.quantite)}</span>${a.peremption ? ' <span class="fac">péremption</span>' : ''}${a.facultatif ? ' <span class="fac">facultatif</span>' : ''}</span></li>`)).join('')}</ul></section>`;
   } else if (articles.length) {
-    const faits = articles.filter((a) => br.coches[a.id]).length;
+    const vc = vueCourante(c);
+    const lignes = articlesDeVue(c, vc.cle);
+    const ici = lignes.filter((a) => !a.separateur);
+    const faits = ici.filter((a) => br.coches[a.id]).length;
+    const multi = vuesDe(c).length > 1;
+    const autres = multi ? vuesDe(c).filter((x) => x.cle !== vc.cle).map((x) => ({ x, reste: articlesDeVue(c, x.cle).filter((a) => !a.separateur && !br.coches[a.id] && !ici.includes(a)).length })).filter((y) => y.reste) : [];
     liste = `<section class="panneau verification">
-      <div class="entete-liste"><h2>À vérifier ici</h2><span class="compteur" id="compteur">${faits}/${articles.length}</span></div>
+      <div class="entete-liste"><h2>À vérifier ici${multi ? ` <span class="vue-liste">· ${e(vc.nom)}</span>` : ''}</h2><span class="compteur" id="compteur">${faits}/${ici.length}</span></div>
+      ${ici.length ? `<button type="button" class="bouton petit" data-act="tout-cocher" id="tout-cocher">${faits === ici.length ? 'Tout décocher' : 'Tout cocher'}</button>` : ''}
+      ${autres.length ? `<p class="aide autres-vues">Reste à vérifier : ${autres.map((y) => `<button type="button" class="lien-bouton" data-act="vue-choix" data-vue="${e(y.x.cle)}">${e(y.x.nom)} (${y.reste})</button>`).join(' ')}</p>` : ''}
       ${v ? `<p class="deja">Vérifié ${cx.periodicite === 1 ? 'aujourd\'hui' : `le ${new Date(v.date).toLocaleDateString('fr-FR')}`} à ${heure(v.date)} par ${e(v.agent)}${v.manquants.length ? ` · ${pluriel(v.manquants.length, 'manquant')}` : ''}. Vous pouvez refaire la vérification.</p>` : ''}
       ${nbPer && voitPer() ? '<p class="aide">Dates : tapez « 0327 » pour 03/2027 (valable jusqu\'à la fin du mois) ou « 150327 » pour le 15/03/2027.</p>' : ''}
-      <ul class="liste">${c.articles.map((a) => ligneArticle(c, a, br, cx.seuil)).join('')}</ul>
+      <ul class="liste">${lignes.map((a) => ligneArticle(c, a, br, cx.seuil)).join('')}</ul>
       <label class="remarque">Remarque <textarea data-act="remarque" rows="2" placeholder="Facultatif">${e(br.remarque)}</textarea></label>
       <button type="button" class="bouton principal large" data-act="valider">${confirmer === `valider-${c.id}` ? 'Valider quand même' : `Valider « ${e(c.nom)} »`}</button>
     </section>`;
@@ -1103,7 +1126,22 @@ function majLigne(c, a) {
   const cb = li.querySelector('[data-act="coche"]');
   if (cb) cb.checked = coche;
   const cpt = document.getElementById('compteur');
-  if (cpt) cpt.textContent = `${aCocher(c).filter((x) => br.coches[x.id]).length}/${aCocher(c).length}`;
+  const ici = articlesDeVue(c, vueCourante(c).cle).filter((x) => !x.separateur);
+  const faits = ici.filter((x) => br.coches[x.id]).length;
+  if (cpt) cpt.textContent = `${faits}/${ici.length}`;
+  const tout = document.getElementById('tout-cocher');
+  if (tout) tout.textContent = faits === ici.length ? 'Tout décocher' : 'Tout cocher';
+}
+
+/** Coche tous les articles de la vue affichée (quantités attendues), ou les décoche tous s'ils l'étaient déjà. */
+function toutCocher(c) {
+  const br = brouillon(c);
+  const ici = articlesDeVue(c, vueCourante(c).cle).filter((a) => !a.separateur);
+  const cocher = !ici.every((a) => br.coches[a.id]);
+  ici.forEach((a) => { if (cocher) br.coches[a.id] = true; else { delete br.coches[a.id]; delete br.quantites[a.id]; } });
+  confirmer = '';
+  sauver.brouillons(brouillons);
+  rendre({ garder: true });
 }
 
 function valider(c) {
@@ -1557,10 +1595,9 @@ function surPoignee(ev) {
     document.removeEventListener('pointercancel', lacher);
     li.classList.remove('glisse'); document.body.classList.remove('glisse-en-cours');
     const ordre = [...ul.children].map((x) => x.dataset.artLi);
-    const avant = c.articles.map((a) => a.id);
+    const avant = c.articles.map((a) => a.id).filter((id) => ordre.includes(id));
     if (ordre.join() === avant.join()) return;
-    const parId = new Map(c.articles.map((a) => [a.id, a]));
-    c.articles = ordre.map((id) => parId.get(id)).filter(Boolean);
+    c.articles = reordonnerPartie(c.articles, ordre); // la liste affichée peut n'être qu'une vue
     enregistrer(c);
   };
   document.addEventListener('pointermove', bouger);
@@ -1672,6 +1709,8 @@ function surClic(ev) {
     return;
   }
   if (act === 'suggestion') { choisirSuggestion(cible.dataset.nom); return; }
+  if (act === 'toutes-vues') { toutesLesVues = !toutesLesVues; rendre({ garder: true }); return; }
+  if (act === 'tout-cocher') { toutCocher(c); return; }
   if (act === 'art-annuler') {
     const r = dernierRetire;
     dernierRetire = null;
@@ -1720,6 +1759,7 @@ function surChangement(ev) {
   if (act === 'photo') { const f = t.files[0]; t.value = ''; prendrePhoto(c, f); return; }
   if (act === 'vignette') { const f = t.files[0]; t.value = ''; prendrePhoto(c, f, 'vignette'); return; }
   if (act === 'rapide-per') { perRapide = t.checked; return; }
+  if (act === 'rapide-vue') { rattacherVue = t.checked; return; }
   if (act === 'pose-choix') { aPoser = t.value; rendre({ garder: true }); return; }
   if (act === 'vue-nom') { majVue(c, vueCourante(c).cle, { nom: t.value.trim().slice(0, 40) }); enregistrer(c); return; }
   if (act === 'gom-texte') {
@@ -1768,6 +1808,7 @@ function surChangement(ev) {
   if (act === 'art-per') a.peremption = t.checked;
   if (act === 'art-min') { if (t.checked) a.quantiteMin = true; else delete a.quantiteMin; }
   if (act === 'art-fac') { if (t.checked) a.facultatif = true; else delete a.facultatif; }
+  if (act === 'art-vue') { if (t.value) a.vue = t.value; else delete a.vue; enregistrer(c); return; }
   enregistrer(c, false);
 }
 

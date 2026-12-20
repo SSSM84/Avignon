@@ -21,13 +21,19 @@ export function nouvelId() {
   return Array.from(crypto.getRandomValues(new Uint8Array(8)), (o) => alphabet[o % alphabet.length]).join('');
 }
 
+/** Vue d'un article : 'principale' (la vue 1) ou l'id d'une vue supplémentaire ; absente = toutes les vues. */
+export const VUE_PRINCIPALE = 'principale';
+const VUE = /^(principale|[a-z0-9]{6,16})$/;
+export const cleVueArticle = (cle) => cle || VUE_PRINCIPALE;
+
 export function normaliserArticle(a) {
-  if (a.separateur) return { id: a.id, nom: String(a.nom || ''), separateur: true };
+  if (a.separateur) return { id: a.id, nom: String(a.nom || ''), separateur: true, ...(VUE.test(String(a.vue || '')) ? { vue: String(a.vue) } : {}) };
   return {
     id: a.id, nom: String(a.nom || ''), quantite: String(a.quantite ?? ''), peremption: a.peremption === true,
     ...(a.facultatif ? { facultatif: true } : {}),
     ...(a.quantiteMin ? { quantiteMin: true } : {}),
     ...(a.commentaire ? { commentaire: String(a.commentaire) } : {}),
+    ...(VUE.test(String(a.vue || '')) ? { vue: String(a.vue) } : {}),
   };
 }
 
@@ -118,6 +124,7 @@ export function supprimerVue(c, cle) {
   if (!cle) return;
   c.vues = (c.vues || []).filter((v) => v.id !== cle);
   if (!c.vues.length) delete c.vues;
+  (c.articles || []).forEach((a) => { if (a.vue === cle) delete a.vue; }); // ses articles reviennent dans toutes les vues
   vuesDe(c).forEach((v) => majVue(c, v.cle, { fleches: v.fleches.filter((f) => f.vers !== cle) }));
 }
 
@@ -302,4 +309,33 @@ export function verifsParScelle(arbre, c, ctx, avecPer = true) {
         : 'Scellé : aucune vérification antérieure, réputé complet.';
       return { contenant: d, articles, manquants: articles.filter(articleIncomplet), remarque };
     });
+}
+
+/** L'article (ou l'intertitre) est-il rattaché à une vue qui existe encore ? Sinon il s'affiche dans toutes. */
+const vueDeArticle = (c, a) => (a.vue && (a.vue === VUE_PRINCIPALE || (c.vues || []).some((v) => v.id === a.vue)) ? a.vue : '');
+
+/**
+ * Lignes de la liste à montrer dans une vue (cle : '' pour la vue 1, sinon l'id de la vue) : les articles
+ * rattachés à cette vue et ceux qui ne le sont à aucune. Un intertitre sans vue n'apparaît que s'il lui reste un article.
+ * Contenant à une seule vue : toute la liste.
+ */
+export function articlesDeVue(c, cle) {
+  const articles = c.articles || [];
+  if (!(c.vues && c.vues.length)) return articles;
+  const k = cleVueArticle(cle);
+  const garde = (a) => { const v = vueDeArticle(c, a); return !v || v === k; };
+  return articles.filter((a, i) => {
+    if (!a.separateur) return garde(a);
+    if (vueDeArticle(c, a)) return garde(a);
+    for (let j = i + 1; j < articles.length && !articles[j].separateur; j += 1) if (garde(articles[j])) return true;
+    return false;
+  });
+}
+
+/** Remet dans la liste complète l'ordre choisi pour une partie (glisser-déposer dans une vue) : les autres gardent leur place. */
+export function reordonnerPartie(liste, ordreVisible) {
+  const visibles = new Set(ordreVisible);
+  const parId = new Map(liste.map((a) => [a.id, a]));
+  const file = ordreVisible.filter((id) => parId.has(id));
+  return liste.map((a) => (visibles.has(a.id) ? parId.get(file.shift()) : a));
 }
