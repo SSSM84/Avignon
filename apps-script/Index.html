@@ -2702,10 +2702,11 @@ function outilsPhoto(c) {
   const pose = (ok) => (ok ? ' (posée)' : '');
   return `<section class="panneau gestion">
     <h2>Photo${vues.length > 1 ? ` · ${e(vc.nom)}` : ''}</h2>
+    ${avecBibliotheque() ? '' : `<p class="aide">Bibliothèque « Photos » : ${avecServeur() ? 'réservée aux administrateurs.' : 'disponible seulement quand l\'appli est reliée au serveur (adresse Apps Script, ou URL_API renseignée pour GitHub Pages).'}</p>`}
     ${vues.length > 1 ? `<label>Nom de la vue <input data-act="vue-nom" maxlength="40" value="${e(vc.nom)}" placeholder="ex. Côté gauche, tiroir ouvert"></label>` : ''}
     <div class="actions">
       <label class="bouton">${vc.photo ? 'Changer la photo' : 'Prendre une photo'}<input type="file" accept="image/*" capture="environment" data-act="photo" hidden></label>
-      ${avecBibliotheque() ? '<button type="button" class="bouton" data-act="biblio-photo">Choisir dans la bibliothèque</button>' : ''}
+      <button type="button" class="bouton" data-act="biblio-photo" ${avecBibliotheque() ? '' : 'disabled'}>Choisir dans la bibliothèque</button>
       ${vc.photo ? `<button type="button" class="bouton danger" data-act="photo-suppr">${confirmer === `photo-${c.id}` ? 'Confirmer : retirer la photo' : 'Retirer la photo'}</button>` : ''}
       ${vc.cle ? `<button type="button" class="bouton danger" data-act="vue-suppr">${confirmer === `vue-${c.id}` ? 'Confirmer : supprimer la vue' : 'Supprimer cette vue'}</button>` : ''}
     </div>
@@ -2727,7 +2728,7 @@ function outilsPhoto(c) {
     ${c.vignette ? `<img class="vignette-apercu" data-photo="${e(c.vignette)}" alt="">` : ''}
     <div class="actions">
       <label class="bouton">${c.vignette ? 'Changer la vignette' : 'Ajouter une vignette'}<input type="file" accept="image/*" data-act="vignette" hidden></label>
-      ${avecBibliotheque() ? '<button type="button" class="bouton" data-act="biblio-vignette">Bibliothèque</button>' : ''}
+      <button type="button" class="bouton" data-act="biblio-vignette" ${avecBibliotheque() ? '' : 'disabled'}>Bibliothèque</button>
       ${c.vignette ? '<button type="button" class="bouton danger" data-act="vignette-suppr">Retirer la vignette</button>' : ''}
     </div>
   </section>` : ''}`;
