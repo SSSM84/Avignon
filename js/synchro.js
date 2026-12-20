@@ -105,6 +105,9 @@ export function synchroniser() {
     if (charger.file().length) return { donnees: null, refuses, traductions };
     const l = await appeler({ action: 'lire' });
     if (!l || !l.ok) throw new Error((l && l.erreur) || 'Lecture refusée');
+    // Saisie faite pendant la lecture : la copie du serveur est déjà dépassée. L'appliquer effacerait cette saisie
+    // à l'écran, et la modification suivante renverrait le contenant sans elle. On garde la version de l'appareil.
+    if (charger.file().length) return { donnees: null, refuses, traductions };
     sauver.derniereSynchro(new Date().toISOString());
     if (l.jeton && charger.session()) sauver.session({ jeton: l.jeton, moi: l.moi }); // session prolongée, droits à jour
     return { donnees: { structure: l.structure, etat: l.etat, pharmacie: l.pharmacie || null }, refuses, traductions, moi: l.moi, demandes: l.demandes || 0 };

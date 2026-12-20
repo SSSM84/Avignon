@@ -20,7 +20,7 @@ import {
   exemplairesReels, racineExemplaire, LIBELLES,
 } from './types.js';
 
-export const VERSION = '0.10.1';
+export const VERSION = '0.10.2';
 const QUALITES = ['Infirmier', 'Médecin', 'Sapeur-pompier', 'Pharmacien', 'Autre'];
 
 let structure; let etat; let brouillons; let agent; let prefs; let arbre;
@@ -89,7 +89,18 @@ function demarrer() {
   document.getElementById('menu').addEventListener('click', surClicMenu);
   document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && menuOuvert) basculerMenu(false); });
   rendre();
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    // Nouvelle version installée : on recharge la page dès que personne n'est en train de taper.
+    const avaitUneVersion = Boolean(navigator.serviceWorker.controller);
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!avaitUneVersion) return;
+      const recharger = () => { const a = document.activeElement; if (a && ['INPUT', 'TEXTAREA', 'SELECT'].includes(a.tagName)) setTimeout(recharger, 3000); else location.reload(); };
+      recharger();
+    });
+    navigator.serviceWorker.register('sw.js').then((reg) => {
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); });
+    }).catch(() => {});
+  }
 }
 
 function reconstruire() { arbre = new Arbre(structure.contenants); }
