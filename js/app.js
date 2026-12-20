@@ -20,7 +20,7 @@ import {
   exemplairesReels, racineExemplaire, LIBELLES,
 } from './types.js';
 
-export const VERSION = '0.10.0';
+export const VERSION = '0.10.1';
 const QUALITES = ['Infirmier', 'Médecin', 'Sapeur-pompier', 'Pharmacien', 'Autre'];
 
 let structure; let etat; let brouillons; let agent; let prefs; let arbre;
@@ -33,6 +33,7 @@ let ouverts = new Set(); // contenants scellables déclarés « ouverts » penda
 let perRapide = false; // saisie rapide : péremption cochée par défaut pour les articles hors dotation pharmacie
 let dernierRetire = null; // { contenant, article, index } : pour « Annuler » après une suppression d'article
 let aPoser = ''; // gestion : « g:<sous-contenant> » (gommette) ou « f:<clé de vue> » (flèche) à poser sur la photo
+let angleAPoser = 0; // direction d'une flèche pas encore posée
 const vueActive = new Map(); // contenant → clé de la vue affichée (comme MySMUR)
 let filtrePer = 'tout'; // péremptions : tout, vecteurs, lieux, mobiles
 let confirmer = '';
@@ -811,6 +812,21 @@ function blocPhoto(c, cx) {
   ${(points.length || fleches.length) && !gestion ? `<p class="aide">${[points.length ? 'Touchez une gommette pour ouvrir ce qu\'elle désigne' : '', fleches.length ? 'une flèche pour changer de vue' : ''].filter(Boolean).join(', ').replace(/^./, (x) => x.toUpperCase())}.</p>` : ''}`;
 }
 
+/** Les 8 directions d'une flèche, dans l'ordre de la rose (angle CSS : 0 = droite, 90 = bas). */
+const DIRECTIONS = [
+  [225, '↖', 'en haut à gauche'], [270, '↑', 'en haut'], [315, '↗', 'en haut à droite'],
+  [180, '←', 'à gauche'], null, [0, '→', 'à droite'],
+  [135, '↙', 'en bas à gauche'], [90, '↓', 'en bas'], [45, '↘', 'en bas à droite'],
+];
+
+/** Rose des directions : un appui oriente la flèche choisie (demande de Louis). */
+function choixDirection(angle, posee) {
+  return `<fieldset class="directions"><legend>Direction de la flèche${posee ? '' : ' (avant de la poser)'}</legend>
+    <div class="rose">${DIRECTIONS.map((d) => (d
+    ? `<button type="button" class="direction" data-act="fleche-angle" data-angle="${d[0]}" aria-pressed="${d[0] === angle}" aria-label="Flèche vers ${d[2]}" title="Vers ${d[2]}">${d[1]}</button>`
+    : '<span class="rose-centre" aria-hidden="true">✛</span>')).join('')}</div></fieldset>`;
+}
+
 function outilsPhoto(c) {
   const enfants = arbre.enfants(c.id);
   const vues = vuesDe(c);
@@ -840,9 +856,8 @@ function outilsPhoto(c) {
       <p class="aide">Touchez la photo pour poser ou déplacer ${aPoser.startsWith('f:') ? 'la flèche' : 'la gommette'} choisie.${vues.length < 2 ? ' Ajoutez une vue (« ＋ Vue ») pour un autre angle ou un tiroir ouvert, puis reliez les vues par des flèches.' : ''}</p>
       ${point ? `<div class="ajout"><label>Texte sur la gommette (4 caractères) <input data-act="gom-texte" maxlength="4" value="${e(point.texte || '')}"></label>
         <button type="button" class="bouton danger" data-act="gom-suppr">Retirer la gommette</button></div>` : ''}
-      ${fleche ? `<div class="actions"><button type="button" class="bouton" data-act="fleche-tourner" data-sens="-1" aria-label="Tourner la flèche vers la gauche">↺ Tourner</button>
-        <button type="button" class="bouton" data-act="fleche-tourner" data-sens="1" aria-label="Tourner la flèche vers la droite">↻ Tourner</button>
-        <button type="button" class="bouton danger" data-act="fleche-suppr">Retirer la flèche</button></div>` : ''}`
+      ${aPoser.startsWith('f:') ? choixDirection(fleche ? fleche.angle || 0 : angleAPoser, Boolean(fleche)) : ''}
+      ${fleche ? '<div class="actions"><button type="button" class="bouton danger" data-act="fleche-suppr">Retirer la flèche</button></div>' : ''}`
     : vc.photo ? '<p class="aide">Ajoutez des sous-contenants ou une autre vue pour poser des gommettes ou des flèches sur la photo.</p>' : ''}
   </section>
   ${!c.parent ? `<section class="panneau gestion">
@@ -920,7 +935,8 @@ function clicPhoto(ev) {
   } else if (aPoser.startsWith('f:') && vuesDe(c).some((v) => v.cle === aPoser.slice(2) && v.cle !== vc.cle)) {
     const vers = aPoser.slice(2);
     const ancien = vc.fleches.find((f) => f.vers === vers);
-    majVue(c, vc.cle, { fleches: [...vc.fleches.filter((f) => f.vers !== vers), { vers, x, y, ...(ancien && ancien.angle ? { angle: ancien.angle } : {}) }] });
+    const angle = ancien ? ancien.angle || 0 : angleAPoser;
+    majVue(c, vc.cle, { fleches: [...vc.fleches.filter((f) => f.vers !== vers), { vers, x, y, ...(angle ? { angle } : {}) }] });
   } else return true;
   enregistrer(c);
   return true;
@@ -1626,9 +1642,11 @@ function surClic(ev) {
   if (act === 'biblio-vignette') { prendrePhoto(c, 'bibliotheque', 'vignette'); return; }
   if (act === 'gom-suppr') { const vc = vueCourante(c); majVue(c, vc.cle, { points: vc.points.filter((p) => `g:${p.cible}` !== aPoser) }); enregistrer(c); return; }
   if (act === 'fleche-suppr') { const vc = vueCourante(c); majVue(c, vc.cle, { fleches: vc.fleches.filter((f) => `f:${f.vers}` !== aPoser) }); enregistrer(c); return; }
-  if (act === 'fleche-tourner') {
-    const vc = vueCourante(c); const sens = Number(cible.dataset.sens);
-    majVue(c, vc.cle, { fleches: vc.fleches.map((f) => (`f:${f.vers}` === aPoser ? { ...f, angle: ((((f.angle || 0) + sens * 45) % 360) + 360) % 360 } : f)) });
+  if (act === 'fleche-angle') {
+    const vc = vueCourante(c); const angle = Number(cible.dataset.angle);
+    angleAPoser = angle;
+    if (!vc.fleches.some((f) => `f:${f.vers}` === aPoser)) { rendre({ garder: true }); return; }
+    majVue(c, vc.cle, { fleches: vc.fleches.map((f) => (`f:${f.vers}` === aPoser ? { ...f, angle } : f)) });
     enregistrer(c); return;
   }
   if (act === 'c-monter') return changerOrdre(c, -1);
