@@ -93,6 +93,8 @@ export function importer(texte) {
   if (!d || d.application !== 'checklist-sds84' || !d.structure) throw new Error('Ce fichier n\'est pas une sauvegarde de Check-list SDS84.');
   const e = d.etat || {};
   return {
+    // Fichier d'ajout (ex. inventaires transcrits d'un armement type) : ses contenants s'ajoutent à ceux de l'appareil.
+    ajout: d.ajout === true,
     structure: normaliserStructure(d.structure),
     etat: { verifs: e.verifs || {}, peremptions: e.peremptions || {}, historique: Array.isArray(e.historique) ? e.historique : [] },
   };

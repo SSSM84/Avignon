@@ -1280,7 +1280,7 @@ function ecranReglages() {
       ${avecServeur() ? '<button type="button" class="bouton" data-act="synchro">Synchroniser maintenant</button>' : ''}
       <div class="actions">
         <button type="button" class="bouton" data-act="exporter">Exporter une sauvegarde</button>
-        ${peutModifier() ? '<label class="bouton">Importer une sauvegarde<input type="file" accept="application/json,.json" data-act="importer" hidden></label>' : ''}
+        ${peutModifier() ? '<label class="bouton">Importer une sauvegarde ou des inventaires<input type="file" accept="application/json,.json" data-act="importer" hidden></label>' : ''}
         ${avecServeur() && !session.moi.admin ? '' : `<button type="button" class="bouton danger" data-act="demo">${confirmer === 'demo' ? (avecServeur() ? 'Confirmer : envoyer la démo au serveur' : 'Confirmer : tout remplacer') : 'Charger la démonstration'}</button>`}
       </div>
     </section>
@@ -1551,10 +1551,24 @@ function lireFichierPharma(fichier) {
   }).catch((err) => { avis = { texte: `Fichier illisible : ${err.message}`, type: 'erreur' }; rendre(); });
 }
 
+/** Ajoute les contenants d'un fichier d'ajout ; les vecteurs qu'il contient sont rattachés à la caserne choisie. */
+function ajouterDepuisFichier(d) {
+  const nouveaux = Object.values(d.structure.contenants).filter((c) => !structure.contenants[c.id]);
+  nouveaux.forEach((c) => {
+    if (c.categorie === 'primaire' && !c.parent) c.centre = prefs.centre;
+    structure.contenants[c.id] = normaliser(c);
+    mettreEnFile({ action: 'enregistrerContenant', contenant: structure.contenants[c.id] });
+  });
+  sauver.structure(structure); reconstruire();
+  const vecteurs = nouveaux.filter((c) => c.categorie === 'primaire' && !c.parent).map((c) => c.nom);
+  avis = { texte: `${pluriel(nouveaux.length, 'contenant')} ajouté${nouveaux.length > 1 ? 's' : ''} à ${centreCourant().nom}${vecteurs.length ? ` (${vecteurs.join(', ')})` : ''}.`, type: 'ok' };
+}
+
 function lireSauvegarde(fichier) {
   if (!fichier) return;
   fichier.text().then((texte) => {
     const d = importer(texte);
+    if (d.ajout) { ajouterDepuisFichier(d); return; }
     structure = d.structure; etat = d.etat;
     if (!structure.centres[prefs.centre]) prefs.centre = Object.keys(structure.centres)[0] || '';
     sauver.structure(structure); sauver.etat(etat); sauver.prefs(prefs);
