@@ -447,12 +447,37 @@ function rendre({ garder = false } = {}) {
   if (garder) window.scrollTo(0, y);
 }
 
+/** Flèche retour de l'en-tête : remonte au contenant parent (demande de Louis), sinon à l'écran d'où l'on vient. */
+function cibleRetour(r) {
+  if (r.ecran === 'inv') {
+    const c = arbre.contenant(r.id);
+    if (!c) return { hash: '#', nom: 'Accueil' };
+    const p = c.parent && arbre.contenant(c.parent);
+    if (p) return { hash: `#inv=${p.id}`, nom: p.nom || 'Sans nom' };
+    return arbre.dansUnModele(c.id) ? { hash: '#types', nom: 'Inventaires types' } : { hash: '#', nom: 'Accueil' };
+  }
+  if (['demande', 'oubli'].includes(r.ecran)) return { hash: '#connexion', nom: 'Connexion' };
+  if (['accueil', 'connexion', 'mdp'].includes(r.ecran)) return null;
+  return { hash: '#', nom: 'Accueil' };
+}
+
+function majRetour(r, hors) {
+  const b = document.getElementById('bouton-retour');
+  const cible = cibleRetour(r);
+  b.hidden = !cible || (hors && !['demande', 'oubli'].includes(r.ecran));
+  if (!cible) return;
+  b.href = cible.hash;
+  b.setAttribute('aria-label', `Retour : ${cible.nom}`);
+  b.title = `Retour : ${cible.nom}`;
+}
+
 function majEntete() {
   const r = route();
   document.getElementById('nom-centre').textContent = prefs.choisi ? centreCourant().nom : '';
   const hors = avecServeur() && !session;
   if (!hors && !prefs.choisi && !menuAutoOuvert && Object.keys(structure.centres).length) { menuAutoOuvert = true; menuOuvert = true; }
   majMenu();
+  majRetour(r, hors);
   const bg = document.getElementById('bouton-gestion');
   if (gestion && !peutModifier()) gestion = false;
   bg.hidden = !['inv', 'accueil', 'types'].includes(r.ecran) || !peutModifier();

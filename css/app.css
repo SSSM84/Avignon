@@ -38,6 +38,11 @@ h2 { font-size: 1.1rem; margin: 0 0 .6rem; }
 .bouton-menu { flex: none; width: 44px; height: 44px; margin-left: -8px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 5px;
   background: transparent; border: 0; border-radius: 10px; cursor: pointer; padding: 0; }
 .bouton-menu[hidden] { display: none; }
+.bouton-retour { flex: none; width: 44px; height: 44px; margin-left: -6px; display: inline-flex; align-items: center; justify-content: center;
+  color: #fff; border-radius: 50%; background: rgba(255,255,255,.18); text-decoration: none; }
+.bouton-retour:hover, .bouton-retour:focus-visible { background: rgba(255,255,255,.32); outline: none; }
+.bouton-retour[hidden] { display: none; }
+.entete:has(.bouton-retour:not([hidden])) .marque img { display: none; }
 .bouton-menu span { display: block; width: 22px; height: 2px; border-radius: 2px; background: #fff; transition: transform .2s, opacity .2s; }
 .bouton-menu[aria-expanded="true"] span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
 .bouton-menu[aria-expanded="true"] span:nth-child(2) { opacity: 0; }
@@ -367,3 +372,5 @@ body.sans-defilement { overflow: hidden; }
 .gom-cadenas { position: absolute; bottom: -8px; left: -8px; width: 20px; height: 20px; border-radius: 10px; display: flex; align-items: center; justify-content: center;
   background: #37474f; color: #fff; border: 2px solid #fff; }
 .numero { display: inline-block; font-size: .7em; font-weight: 700; vertical-align: middle; padding: 1px 7px; border-radius: 6px; background: var(--texte); color: var(--surface); margin-left: 4px; }
+.marque span { min-width: 0; }
+.marque strong, .marque small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
